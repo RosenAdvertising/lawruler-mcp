@@ -6,11 +6,11 @@ import unicodedata
 from unittest.mock import Mock
 
 import pytest
-from mcp.types import CallToolRequestParams
 
 from lawruler_mcp import client as client_module, server
 from lawruler_mcp.errors import ArgumentError
 from lawruler_mcp.validation import meaningful_value
+from tests.mcp_test_support import dispatch_tool, first_text
 
 
 CREATE_TOOLS = ("create_lead", "create_lead_full", "create_lead_obo")
@@ -103,17 +103,13 @@ def client(monkeypatch):
 
 
 def invoke(tool, args):
-    return asyncio.run(
-        server.mcp._handle_call_tool(
-            None, CallToolRequestParams(name=tool, arguments=args)
-        )
-    )
+    return asyncio.run(dispatch_tool(tool, args))
 
 
 def rejected(client, tool, args):
     result = invoke(tool, args)
     assert result.is_error
-    assert "Invalid argument" in result.content[0].text
+    assert "Invalid argument" in first_text(result)
     client.session.post.assert_not_called()
     client._post.assert_not_called()
 
@@ -447,7 +443,7 @@ def test_direct_helper_names_are_text_not_containers_or_scalars(client, field, v
 @pytest.mark.parametrize("source", ("standard", "custom", "merged"))
 def test_direct_helper_accepts_split_identity_and_normalized_api_keys(client, source):
     standard = dict(API_CONTACT, FirstName="Jose\u0301", LastName="Garci\u0301a")
-    custom = {"ｃｕｓｔｏｍ１": False}
+    custom: dict[str, str | bool] = {"ｃｕｓｔｏｍ１": False}
     if source == "custom":
         custom.update(standard)
         standard = {}

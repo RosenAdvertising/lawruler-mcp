@@ -9,12 +9,12 @@ from unittest.mock import Mock
 
 import pytest
 import requests
-from mcp.types import CallToolRequestParams
 
 from lawruler_mcp import client as client_module, server
 from lawruler_mcp.errors import ArgumentError, VendorHTTPError
 from lawruler_mcp.setup import oauth_flow as setup, verify
 from lawruler_mcp.validation import validate_portal_url
+from tests.mcp_test_support import dispatch_tool, first_text
 
 
 BAD_URLS = [
@@ -130,11 +130,7 @@ def client(monkeypatch):
 
 
 def invoke(name, args):
-    return asyncio.run(
-        server.mcp._handle_call_tool(
-            None, CallToolRequestParams(name=name, arguments=args)
-        )
-    )
+    return asyncio.run(dispatch_tool(name, args))
 
 
 @pytest.mark.parametrize("name", ["create_lead", "create_lead_full", "create_lead_obo"])
@@ -154,7 +150,7 @@ def invoke(name, args):
 def test_blank_creates_reject_before_post(client, name, args):
     result = invoke(name, args)
     assert result.is_error
-    assert "full_name or both first_name and last_name" in result.content[0].text
+    assert "full_name or both first_name and last_name" in first_text(result)
     client.session.post.assert_not_called()
 
 
@@ -359,6 +355,6 @@ def test_installed_stdio_starts_without_configuration(monkeypatch):
             ]
             result = await client.call_tool("get_lead", {"lead_id": 7})
             assert result.is_error
-            assert "credentials are missing" in result.content[0].text
+            assert "credentials are missing" in first_text(result)
 
     asyncio.run(asyncio.wait_for(check(), timeout=15))

@@ -145,10 +145,10 @@ def test_connection_state_does_not_carry_between_http_requests(monkeypatch) -> N
     monkeypatch.setenv("LAWRULER_MCP_HOST", "127.0.0.1")
     from mcp.server import _streamable_http_modern as modern
     from mcp.server.connection import Connection
+    from mcp.server.runner import serve_one
 
     marker = "lawruler-prior-request"
     used: list[tuple[Connection, bool]] = []
-    original_serve_one = modern.serve_one
 
     async def serve_and_mark(*args, **kwargs):
         connection = kwargs["connection"]
@@ -156,7 +156,7 @@ def test_connection_state_does_not_carry_between_http_requests(monkeypatch) -> N
         used.append((connection, carried))
         if not carried:
             connection.state[marker] = len(used)
-        return await original_serve_one(*args, **kwargs)
+        return await serve_one(*args, **kwargs)
 
     monkeypatch.setattr(modern, "serve_one", serve_and_mark)
 
@@ -179,6 +179,8 @@ def test_connection_state_does_not_carry_between_http_requests(monkeypatch) -> N
 
 
 def test_get_lead_runs_over_http(monkeypatch) -> None:
+    from unittest.mock import Mock
+
     from tests.test_tool_errors import Response, setup_http
 
     monkeypatch.setenv("LAWRULER_MCP_HOST", "127.0.0.1")
@@ -209,8 +211,11 @@ def test_get_lead_runs_over_http(monkeypatch) -> None:
     assert result["structuredContent"] == {
         "result": '{\n  "LeadID": 7,\n  "Status": "Test"\n}'
     }
-    sent = client.session.post.call_args
-    assert client.session.post.call_count == 1
+    post = client.session.post
+    assert isinstance(post, Mock)
+    post.assert_called_once()
+    sent = post.call_args
+    assert sent is not None
     assert sent.args == ("https://test.lawruler.com/api-legalcrmapp.aspx",)
     assert sent.kwargs["data"] == {
         "Operation": "GetStatus",
