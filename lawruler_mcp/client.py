@@ -369,6 +369,12 @@ class LawRulerClient:
         return self._post(_validated_create_fields(data))
 
     def update_lead(self, lead_id: int, override: bool = True, **fields) -> dict:
+        return self.update_lead_fields(lead_id, fields, override=override)
+
+    def update_lead_fields(
+        self, lead_id: int, fields: dict, *, override: bool = True
+    ) -> dict:
+        """Send API field names as data, not as Python keyword arguments."""
         # Validate every name before dropping empty values or counting changes.
         fields = _validated_fields(fields)
         if not fields:
@@ -419,7 +425,7 @@ class LawRulerClient:
 
     def set_custom_field(self, lead_id: int, field_name: str, value: str) -> dict:
         field_name = validate_field_name(field_name)
-        return self.update_lead(lead_id, **{field_name: value})
+        return self.update_lead_fields(lead_id, {field_name: value})
 
     def create_lead_with_custom_fields(
         self, custom_fields_json: str, **standard_fields

@@ -5,11 +5,11 @@ import json
 from unittest.mock import Mock
 
 import pytest
-from mcp.types import CallToolRequestParams
 
 from lawruler_mcp import client as client_module, server
 from lawruler_mcp.errors import ArgumentError
 from lawruler_mcp.validation import meaningful_value, validate_field_name
+from tests.mcp_test_support import dispatch_tool, first_text
 
 
 INVISIBLE = [
@@ -94,17 +94,13 @@ def client(monkeypatch):
 
 
 def invoke(name, args):
-    return asyncio.run(
-        server.mcp._handle_call_tool(
-            None, CallToolRequestParams(name=name, arguments=args)
-        )
-    )
+    return asyncio.run(dispatch_tool(name, args))
 
 
 def rejected(client, name, args):
     result = invoke(name, args)
     assert result.is_error
-    assert "Invalid argument" in result.content[0].text
+    assert "Invalid argument" in first_text(result)
     client.session.post.assert_not_called()
 
 

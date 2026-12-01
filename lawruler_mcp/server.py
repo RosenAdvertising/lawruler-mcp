@@ -442,7 +442,7 @@ def update_lead_fields(
             logger.warning("custom_fields_rejected reason=reserved_parameter")
             raise ArgumentError("custom_fields_json", "an object without reserved keys")
         fields.update(custom)
-    return json.dumps(_c().update_lead(lead_id, override=True, **fields), indent=2)
+    return json.dumps(_c().update_lead_fields(lead_id, fields), indent=2)
 
 
 # ── Resources ─────────────────────────────────────────────────────────────────

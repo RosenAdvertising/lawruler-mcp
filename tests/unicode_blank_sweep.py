@@ -178,12 +178,17 @@ class PostRecorder:
     """Constant-memory _post mock: never constructs a session or sends HTTP."""
 
     def __init__(self):
-        self.data = None
+        self.data: dict[str, object] | None = None
 
     def __call__(self, data):
         assert self.data is None, "A route posted more than once"
         self.data = data
         return {}
+
+    def recorded_data(self) -> dict[str, object]:
+        data = self.data
+        assert data is not None, "A route did not post"
+        return data
 
 
 def routes_for(client, server):
@@ -293,7 +298,7 @@ def run_chunk(bounds):
     client = object.__new__(cm.LawRulerClient)
     recorder = PostRecorder()
     client._post = recorder
-    server._c = lambda: client
+    setattr(server, "_c", lambda: client)
     routes = routes_for(client, server)
     counts = Counter()
     route_counts = {name: Counter() for name, _, _ in routes}
@@ -399,12 +404,12 @@ def run_chunk(bounds):
 
 def check_legitimate():
     cm, server, _, ArgumentError = isolated_imports()
-    from mcp.types import CallToolRequestParams
+    from tests.mcp_test_support import dispatch_tool
 
     client = object.__new__(cm.LawRulerClient)
     recorder = PostRecorder()
     client._post = recorder
-    server._c = lambda: client
+    setattr(server, "_c", lambda: client)
     count = 0
     for value in LEGITIMATE:
         for name, _, call in routes_for(client, server):
@@ -417,11 +422,11 @@ def check_legitimate():
         client.create_lead_with_custom_fields(
             json.dumps({"custom1": value}), FullName=LEGITIMATE[0], **API_CONTACT
         )
-        assert recorder.data["custom1"] is value
+        assert recorder.recorded_data()["custom1"] is value
         count += 1
         recorder.data = None
         server.update_lead_fields(7, custom_fields_json=json.dumps({"custom1": value}))
-        assert recorder.data["custom1"] == str(value)
+        assert recorder.recorded_data()["custom1"] == str(value)
         count += 1
 
     # Exercise actual MCP dispatch in addition to the full direct-tool sweep.
@@ -445,12 +450,9 @@ def check_legitimate():
                     )
                     args = {"lead_id": 7, field: value}
                 recorder.data = None
-                result = await server.mcp._handle_call_tool(
-                    None, CallToolRequestParams(name=tool.name, arguments=args)
-                )
-                assert not result.is_error and value in recorder.data.values(), (
-                    tool.name
-                )
+                result = await dispatch_tool(tool.name, args)
+                assert not result.is_error, tool.name
+                assert value in recorder.recorded_data().values(), tool.name
                 cases += 1
         return cases
 

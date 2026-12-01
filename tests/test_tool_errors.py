@@ -10,10 +10,11 @@ import pytest
 import requests
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.server.mcpserver.exceptions import ResourceError
-from mcp.types import CallToolRequestParams, CallToolResult, TextContent
+from mcp.types import CallToolResult, TextContent
 
 import lawruler_mcp.client as client_module
 import lawruler_mcp.server as server_module
+from tests.mcp_test_support import dispatch_tool
 
 
 class Response:
@@ -31,10 +32,7 @@ class Response:
 
 
 def call_tool(name, arguments) -> CallToolResult:
-    params = CallToolRequestParams(name=name, arguments=arguments)
-    result = asyncio.run(server_module.mcp._handle_call_tool(cast(Any, None), params))
-    assert isinstance(result, CallToolResult)
-    return result
+    return asyncio.run(dispatch_tool(name, arguments))
 
 
 def setup_http(monkeypatch, responses):
