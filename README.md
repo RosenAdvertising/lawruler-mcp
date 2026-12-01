@@ -25,39 +25,39 @@ LawRuler MCP server is a [Model Context Protocol](https://modelcontextprotocol.i
 
 The server registers 15 tools.
 
-| Tool | What it does |
-| --- | --- |
-| `create_lead` | Create a lead with core fields: name, phone, email and case type. |
-| `create_lead_full` | Create a lead with the full field set, including address, date of birth and contact preferences. |
-| `create_lead_obo` | Create a lead on behalf of another party, with the duplicate check disabled. |
-| `get_lead` | Retrieve a lead by LeadID. |
-| `update_lead_status` | Update a lead's status. |
-| `update_lead_assignee` | Assign a lead to a staff member. |
-| `update_lead_owner` | Set the lead's owner, the attorney or partner who owns the matter. |
-| `update_lead_case_type` | Update a lead's case type. |
-| `update_lead_summary` | Update the case summary. |
-| `add_conversation_note` | Add a conversation note or chat transcript. |
-| `add_tags_to_lead` | Add one or more comma-separated tags. |
-| `update_lead_language` | Update the preferred language. |
-| `update_lead_contact_info` | Update phone, email and address. |
-| `set_custom_field` | Set one custom field by its API field name. |
-| `update_lead_fields` | Update several standard and custom fields at once, with custom fields as a JSON object. |
+| Tool                       | What it does                                                                                     |
+| -------------------------- | ------------------------------------------------------------------------------------------------ |
+| `create_lead`              | Create a lead with core fields: name, phone, email and case type.                                |
+| `create_lead_full`         | Create a lead with the full field set, including address, date of birth and contact preferences. |
+| `create_lead_obo`          | Create a lead on behalf of another party, with the duplicate check disabled.                     |
+| `get_lead`                 | Retrieve a lead by LeadID.                                                                       |
+| `update_lead_status`       | Update a lead's status.                                                                          |
+| `update_lead_assignee`     | Assign a lead to a staff member.                                                                 |
+| `update_lead_owner`        | Set the lead's owner, the attorney or partner who owns the matter.                               |
+| `update_lead_case_type`    | Update a lead's case type.                                                                       |
+| `update_lead_summary`      | Update the case summary.                                                                         |
+| `add_conversation_note`    | Add a conversation note or chat transcript.                                                      |
+| `add_tags_to_lead`         | Add one or more comma-separated tags.                                                            |
+| `update_lead_language`     | Update the preferred language.                                                                   |
+| `update_lead_contact_info` | Update phone, email and address.                                                                 |
+| `set_custom_field`         | Set one custom field by its API field name.                                                      |
+| `update_lead_fields`       | Update several standard and custom fields at once, with custom fields as a JSON object.          |
 
 ### Prompts and resources
 
 The server also registers three prompts and three resources.
 
-| Prompt | What it does |
-| --- | --- |
-| `new_intake_workflow` | Step-by-step intake creation for a contact name, phone, email and case type. |
-| `intake_status_progression` | Moves one lead (`lead_id`) through the retainer-signing statuses. |
-| `lead_triage_report` | Triages a set of known LeadIDs by priority. |
+| Prompt                      | What it does                                                                 |
+| --------------------------- | ---------------------------------------------------------------------------- |
+| `new_intake_workflow`       | Step-by-step intake creation for a contact name, phone, email and case type. |
+| `intake_status_progression` | Moves one lead (`lead_id`) through the retainer-signing statuses.            |
+| `lead_triage_report`        | Triages a set of known LeadIDs by priority.                                  |
 
-| Resource | What it provides |
-| --- | --- |
-| `lawruler://lead_status_options` | Common lead status values. |
+| Resource                           | What it provides                                        |
+| ---------------------------------- | ------------------------------------------------------- |
+| `lawruler://lead_status_options`   | Common lead status values.                              |
 | `lawruler://lead_fields_reference` | Reference guide to LawRuler lead field names and usage. |
-| `lawruler://security-notes` | Security notes for the server. |
+| `lawruler://security-notes`        | Security notes for the server.                          |
 
 ## Requirements
 
@@ -95,21 +95,21 @@ Server messages that say to run `lawruler-mcp-setup` mean `uv run lawruler-mcp-s
 
 The server reads these variables, which you can also set in its environment:
 
-| Variable | Required | Default | Purpose |
-| --- | --- | --- | --- |
-| `LAWRULER_API_KEY` | Yes (saved by setup) | Keyring, then `~/.lawruler-mcp/.env` | LawRuler API key. |
-| `LAWRULER_BASE_URL` | Yes (saved by setup) | Keyring, then `~/.lawruler-mcp/.env` | Portal origin, for example `https://yourfirm.lawruler.com`. See [Portal URL and write validation](#portal-url-and-write-validation). |
-| `LAWRULER_MCP_USE_KEYRING` | No | `1` | Set to `0`, `false`, `no` or `off` to skip the operating system keyring and use the `.env` file. |
+| Variable                   | Required             | Default                              | Purpose                                                                                                                              |
+| -------------------------- | -------------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `LAWRULER_API_KEY`         | Yes (saved by setup) | Keyring, then `~/.lawruler-mcp/.env` | LawRuler API key.                                                                                                                    |
+| `LAWRULER_BASE_URL`        | Yes (saved by setup) | Keyring, then `~/.lawruler-mcp/.env` | Portal origin, for example `https://yourfirm.lawruler.com`. See [Portal URL and write validation](#portal-url-and-write-validation). |
+| `LAWRULER_MCP_USE_KEYRING` | No                   | `1`                                  | Set to `0`, `false`, `no` or `off` to skip the operating system keyring and use the `.env` file.                                     |
 
 ### Credential storage
 
 By default both values are stored in your operating system's native secret store via the cross-platform [`keyring`](https://github.com/jaraco/keyring) library:
 
-| OS | Backend |
-| --- | --- |
-| macOS | Keychain |
-| Windows | Credential Manager |
-| Linux | Secret Service (GNOME Keyring / KWallet) |
+| OS      | Backend                                  |
+| ------- | ---------------------------------------- |
+| macOS   | Keychain                                 |
+| Windows | Credential Manager                       |
+| Linux   | Secret Service (GNOME Keyring / KWallet) |
 
 Secrets are saved under the service name `lawruler-mcp` when a keyring backend is available. The file fallback described below stores values on disk.
 
@@ -135,7 +135,13 @@ Add the server to Claude Desktop's configuration file (`~/Library/Application Su
   "mcpServers": {
     "lawruler": {
       "command": "uv",
-      "args": ["run", "--locked", "--directory", "/absolute/path/to/lawruler-mcp", "lawruler-mcp"]
+      "args": [
+        "run",
+        "--locked",
+        "--directory",
+        "/absolute/path/to/lawruler-mcp",
+        "lawruler-mcp"
+      ]
     }
   }
 }
@@ -149,13 +155,13 @@ Stdio is the default. Set `LAWRULER_MCP_TRANSPORT=streamable-http` to serve the 
 
 > **Security: this endpoint has no authentication and no TLS.** Anyone who can reach the port can run every tool, including write tools, with this server's vendor credentials. Keep the default loopback bind (`127.0.0.1`), or put the server behind an authenticating TLS proxy on a private network. `LAWRULER_MCP_ALLOWED_HOSTS` and `LAWRULER_MCP_ALLOWED_ORIGINS` protect against browser DNS rebinding, not against direct callers. A proxy in front of it needs connection and idle timeouts: a legacy-style `GET /mcp` with `Accept: text/event-stream` holds a stream open until the client disconnects.
 
-| Variable | Default | Purpose |
-| --- | --- | --- |
-| `LAWRULER_MCP_TRANSPORT` | `stdio` | `stdio` or `streamable-http`. An empty value selects `stdio`. |
-| `LAWRULER_MCP_HOST` | `127.0.0.1` | Bind address. An empty value selects `127.0.0.1`. `127.0.0.1`, `localhost` and `::1` use the SDK's built-in Host and Origin checks; any other value requires `LAWRULER_MCP_ALLOWED_HOSTS`. |
-| `PORT` | `8080` | Port; must be an integer. |
-| `LAWRULER_MCP_ALLOWED_HOSTS` | unset | Comma-separated `Host` header values accepted on a non-loopback bind, such as `mcp.example.com:8080` or `mcp.example.com:*`. |
-| `LAWRULER_MCP_ALLOWED_ORIGINS` | unset | Comma-separated `Origin` values accepted on a non-loopback bind, such as `https://client.example.com`. Requests without an `Origin` header are accepted. |
+| Variable                       | Default     | Purpose                                                                                                                                                                                    |
+| ------------------------------ | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `LAWRULER_MCP_TRANSPORT`       | `stdio`     | `stdio` or `streamable-http`. An empty value selects `stdio`.                                                                                                                              |
+| `LAWRULER_MCP_HOST`            | `127.0.0.1` | Bind address. An empty value selects `127.0.0.1`. `127.0.0.1`, `localhost` and `::1` use the SDK's built-in Host and Origin checks; any other value requires `LAWRULER_MCP_ALLOWED_HOSTS`. |
+| `PORT`                         | `8080`      | Port; must be an integer.                                                                                                                                                                  |
+| `LAWRULER_MCP_ALLOWED_HOSTS`   | unset       | Comma-separated `Host` header values accepted on a non-loopback bind, such as `mcp.example.com:8080` or `mcp.example.com:*`.                                                               |
+| `LAWRULER_MCP_ALLOWED_ORIGINS` | unset       | Comma-separated `Origin` values accepted on a non-loopback bind, such as `https://client.example.com`. Requests without an `Origin` header are accepted.                                   |
 
 LawRuler credentials come from the same configuration as stdio (see [Configuration](#configuration)), never from the request.
 
@@ -169,18 +175,18 @@ Point the MCP client at `http://127.0.0.1:8080/mcp`.
 
 A failed tool call returns an MCP error result (`isError`) with a fixed message. The server never passes a LawRuler response body, a request URL or a credential back to the client.
 
-| Situation | What the tool returns |
-| --- | --- |
-| Credentials missing | "LawRuler credentials are missing. Run `lawruler-mcp-setup` or set LAWRULER_API_KEY and LAWRULER_BASE_URL. Restart the MCP server after changing credentials." |
-| Authentication rejected (HTTP 401) | "LawRuler authentication was rejected. Reauthorize with `lawruler-mcp-setup`." |
-| Access denied (HTTP 403) | "LawRuler access denied: the connected account lacks permission for this action (or the authorization expired; re-run lawruler-mcp-setup if so)." |
-| Endpoint not found (HTTP 404) | "LawRuler endpoint was not found (HTTP 404). Check the configured portal URL and API endpoint." |
-| Rate limited (HTTP 429) | After the retries below: "LawRuler rate limit reached. Retry after N seconds." |
-| Any other HTTP error | "LawRuler request failed (HTTP 500): request_rejected." The status varies, and the reason is a fixed code such as `invalid_request`, `duplicate_record` or `service_unavailable`, or `request_rejected` when the response carries none. |
-| HTTP 200 that carries a failure (JSON `success: false`, an `error` field, an XML error element, or plain text) | "LawRuler request failed (HTTP 200): request_rejected." (or `invalid_response` when the body cannot be parsed). |
-| Timeout or connection failure | "LawRuler request timed out. The outcome is unknown; check whether the action completed before retrying." or "Could not connect to LawRuler. The outcome is unknown; check whether the action completed before retrying." |
-| Invalid arguments | A message such as "Invalid argument 'lead_id': expected integer." or "Invalid argument 'LAWRULER_BASE_URL': expected an HTTPS portal URL on lawruler.com or its subdomains, without userinfo, query, fragment, or a path; run lawruler-mcp-setup." |
-| Anything else | "LawRuler tool execution failed." |
+| Situation                                                                                                      | What the tool returns                                                                                                                                                                                                                              |
+| -------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Credentials missing                                                                                            | "LawRuler credentials are missing. Run `lawruler-mcp-setup` or set LAWRULER_API_KEY and LAWRULER_BASE_URL. Restart the MCP server after changing credentials."                                                                                     |
+| Authentication rejected (HTTP 401)                                                                             | "LawRuler authentication was rejected. Reauthorize with `lawruler-mcp-setup`."                                                                                                                                                                     |
+| Access denied (HTTP 403)                                                                                       | "LawRuler access denied: the connected account lacks permission for this action (or the authorization expired; re-run lawruler-mcp-setup if so)."                                                                                                  |
+| Endpoint not found (HTTP 404)                                                                                  | "LawRuler endpoint was not found (HTTP 404). Check the configured portal URL and API endpoint."                                                                                                                                                    |
+| Rate limited (HTTP 429)                                                                                        | After the retries below: "LawRuler rate limit reached. Retry after N seconds."                                                                                                                                                                     |
+| Any other HTTP error                                                                                           | "LawRuler request failed (HTTP 500): request_rejected." The status varies, and the reason is a fixed code such as `invalid_request`, `duplicate_record` or `service_unavailable`, or `request_rejected` when the response carries none.            |
+| HTTP 200 that carries a failure (JSON `success: false`, an `error` field, an XML error element, or plain text) | "LawRuler request failed (HTTP 200): request_rejected." (or `invalid_response` when the body cannot be parsed).                                                                                                                                    |
+| Timeout or connection failure                                                                                  | "LawRuler request timed out. The outcome is unknown; check whether the action completed before retrying." or "Could not connect to LawRuler. The outcome is unknown; check whether the action completed before retrying."                          |
+| Invalid arguments                                                                                              | A message such as "Invalid argument 'lead_id': expected integer." or "Invalid argument 'LAWRULER_BASE_URL': expected an HTTPS portal URL on lawruler.com or its subdomains, without userinfo, query, fragment, or a path; run lawruler-mcp-setup." |
+| Anything else                                                                                                  | "LawRuler tool execution failed."                                                                                                                                                                                                                  |
 
 Each request has a connect timeout of 3.05 seconds and a read timeout of 30 seconds, and redirects are never followed. On HTTP 429 the server waits for the `Retry-After` interval (10 seconds when the header is missing or unreadable) and retries, for up to three attempts in all and 60 seconds of total waiting; if the next wait would exceed what is left, the tool returns the rate-limit message at once. The server does not retry timeouts, connection failures or 5xx responses. A failed resource read returns "Requested LawRuler resource was not found." or "Unable to read the requested LawRuler resource."
 
