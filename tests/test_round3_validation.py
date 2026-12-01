@@ -457,3 +457,21 @@ def test_direct_helper_accepts_split_identity_and_normalized_api_keys(client, so
     assert data["LastName"] == "Garci\u0301a"
     assert data["Email1"] == API_CONTACT["Email1"]
     assert data["custom1"] is False
+
+
+@pytest.mark.parametrize("name", ["override", "lead_id", "self"])
+@pytest.mark.parametrize("tool", ["set_custom_field", "update_lead_fields"])
+def test_custom_field_names_do_not_bind_python_parameters(client, name, tool):
+    args: dict[str, int | str] = {"lead_id": 7}
+    if tool == "set_custom_field":
+        args.update(field_name=name, value="sample")
+    else:
+        args["custom_fields_json"] = json.dumps({name: "sample"})
+
+    result = invoke(tool, args)
+    assert not result.is_error
+    client.session.post.assert_called_once()
+    data = client.session.post.call_args.kwargs["data"]
+    assert data["LeadID"] == "7"
+    assert data["overridelead"] == "true"
+    assert data[name] == "sample"
