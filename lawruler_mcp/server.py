@@ -521,7 +521,7 @@ def security_notes_resource() -> str:
 client via a secure channel, not relayed through the agent layer.
 
 Agents MUST:
-- Never echo SSN back in any output, log, or Telegram message.
+- Never echo SSN back in any output, log, or chat message.
 - Minimize PII generally — collect only what is required for the intake step.
 - If a conversation contains SSN, treat it as read-once; do not store or repeat it.
 
@@ -533,7 +533,7 @@ parameters that control API behavior. An attacker injecting these via a
 `custom_fields_json` payload could manipulate record routing or override existing
 records unexpectedly.
 
-**Mitigations in place (as of wt/secfix):**
+**Mitigations in place:**
 - `set_custom_field` raises `ValueError` if `field_name` matches any reserved param (case-insensitive).
 - `update_lead_fields` blocks reserved keys in the `custom_fields_json` dict before the API call.
 - `create_lead_with_custom_fields` (client layer) enforces the same blocklist.
@@ -564,7 +564,8 @@ def new_intake_workflow(
   Case type: {case_type}
 
 Follow this sequence:
-1. Call create_lead with the provided name, cell_phone, email, and case_type.
+1. Call create_lead with full_name, cell_phone, email, and case_type.
+   - Use the contact name for full_name and the phone number for cell_phone.
    - Set status to 'New Lead'.
    - SECURITY: Minimize PII. Do not include SSN — that must be collected via a secure channel, not this tool.
    - Do not echo sensitive fields back in your output.
