@@ -23,7 +23,9 @@ def test_intake_uses_registered_name_and_contact_fields():
         "case_type": "Intake",
     }
     text = server.new_intake_workflow(**sample)
-    payload = json.loads(next(line for line in text.splitlines() if line.startswith("{")))
+    payload = json.loads(
+        next(line for line in text.splitlines() if line.startswith("{"))
+    )
     assert payload == {**sample, "lead_provider": ""}
     for surface in (text, server.workflows_resource(), README):
         call = re.search(r"\bcreate_lead\(([^)]+)\)", surface)
@@ -63,7 +65,9 @@ def portal(monkeypatch):
     monkeypatch.setattr(api, "BASE_URL", "https://example.lawruler.com")
     vendor = api.LawRulerClient()
     vendor.session.post = Mock(
-        return_value=Mock(status_code=200, headers={}, text='{"LeadID":42,"Status":"New Lead"}')
+        return_value=Mock(
+            status_code=200, headers={}, text='{"LeadID":42,"Status":"New Lead"}'
+        )
     )
     monkeypatch.setattr(server, "_c", lambda: vendor)
     return vendor.session.post
@@ -89,7 +93,7 @@ def test_reserved_field_returns_tool_error_before_post(portal, caplog):
 
 def test_readme_read_and_intake_examples_replay_against_portal(portal):
     match = re.search(r"get_lead\(lead_id=(\d+)\)\n(\{.*?\})", README)
-    assert match and len(README[:match.end()].split()) <= 150
+    assert match and len(README[: match.end()].split()) <= 150
     lead_id = int(match[1])
     expected = json.loads(match[2])
 
@@ -100,7 +104,7 @@ def test_readme_read_and_intake_examples_replay_against_portal(portal):
             assert json.loads(result.content[0].text) == expected
             assert portal.call_args.kwargs["data"]["Operation"] == "GetStatus"
             assert portal.call_args.kwargs["data"]["LeadID"] == str(lead_id)
-            create = re.search(r'create_lead\(([^)]+)\)', README)
+            create = re.search(r"create_lead\(([^)]+)\)", README)
             args = dict(re.findall(r'(\w+)="([^"]+)"', create[1]))
             created = await client.call_tool("create_lead", args)
             assert not created.is_error

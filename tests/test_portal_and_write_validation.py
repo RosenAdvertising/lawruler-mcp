@@ -311,18 +311,30 @@ def test_verify_success_is_fixed_and_never_prints_record(monkeypatch, capsys):
 def test_ordered_tools_and_effects():
     tools = asyncio.run(server.mcp.list_tools())
     assert [tool.name for tool in tools] == [
-        "create_lead", "create_lead_full", "create_lead_obo", "get_lead",
-        "update_lead_status", "update_lead_assignee", "update_lead_owner",
-        "update_lead_case_type", "update_lead_summary", "add_conversation_note",
-        "add_tags_to_lead", "update_lead_language", "update_lead_contact_info",
-        "set_custom_field", "update_lead_fields",
+        "create_lead",
+        "create_lead_full",
+        "create_lead_obo",
+        "get_lead",
+        "update_lead_status",
+        "update_lead_assignee",
+        "update_lead_owner",
+        "update_lead_case_type",
+        "update_lead_summary",
+        "add_conversation_note",
+        "add_tags_to_lead",
+        "update_lead_language",
+        "update_lead_contact_info",
+        "set_custom_field",
+        "update_lead_fields",
     ]
     capabilities = json.loads(asyncio.run(server.capabilities_resource()))
     for tool in tools:
         read = tool.name == "get_lead"
         assert capabilities["tools"][tool.name]["class"] == ("R" if read else "W")
         create = tool.name.startswith("create_")
-        overwrite = tool.name.startswith(("update_", "set_")) or tool.name == "add_tags_to_lead"
+        overwrite = (
+            tool.name.startswith(("update_", "set_")) or tool.name == "add_tags_to_lead"
+        )
         assert tool.annotations.model_dump(by_alias=True, exclude_unset=True) == {
             "readOnlyHint": read,
             "destructiveHint": overwrite,
@@ -335,7 +347,9 @@ def test_ordered_tools_and_effects():
         required = set(schema["required"])
         if create:
             assert required == {"cell_phone", "email"}
-            assert {"full_name", "first_name", "last_name"} <= schema["properties"].keys()
+            assert {"full_name", "first_name", "last_name"} <= schema[
+                "properties"
+            ].keys()
         else:
             assert "lead_id" in required
             assert not required.intersection({"cell_phone", "email"})

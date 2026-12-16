@@ -76,4 +76,6 @@ class NotFoundError(LawRulerToolError):
 
 class ArgumentError(LawRulerToolError):
     def __init__(self, argument: str, expected: str):
-        super().__init__(f"VALIDATION_ERROR: Invalid argument '{argument}'. Supply {expected}.")
+        super().__init__(
+            f"VALIDATION_ERROR: Invalid argument '{argument}'. Supply {expected}."
+        )

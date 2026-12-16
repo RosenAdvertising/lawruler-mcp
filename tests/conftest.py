@@ -67,6 +67,7 @@ def gold_adapter(monkeypatch):
 
         with patch.object(requests.Session, "post", post):
             async with Client(server.mcp, cache=None) as client:
+
                 async def error_probe(code, marker):
                     if code == "TIMEOUT":
                         failure = requests.Timeout(marker)

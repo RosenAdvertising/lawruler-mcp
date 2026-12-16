@@ -57,7 +57,9 @@ class SafeMCPServer(MCPServer):
                 message = str(cause)
                 logger.info("tool_call_failed reason=anticipated")
             elif isinstance(cause, (requests.Timeout, requests.ConnectionError)):
-                message = str(TransportError(timed_out=isinstance(cause, requests.Timeout)))
+                message = str(
+                    TransportError(timed_out=isinstance(cause, requests.Timeout))
+                )
                 logger.info("tool_call_failed reason=transport")
             else:
                 logger.error("tool_call_failed reason=unexpected")
@@ -138,16 +140,40 @@ def _c():
     return LawRulerClient()
 
 
-LeadID = Annotated[int, Field(description="LeadID from the portal, a supplied export or a successful creation.")]
-FirstName = Annotated[str, Field(description="Given name, required with last_name when full_name is absent.")]
-LastName = Annotated[str, Field(description="Family name, required with first_name when full_name is absent.")]
-FullName = Annotated[str, Field(description="Contact name, required unless both first_name and last_name are supplied.")]
-CellPhone = Annotated[str, Field(description="Mobile number. Required for creation only.")]
-Email = Annotated[str, Field(description="Primary email address. Required for creation only.")]
+LeadID = Annotated[
+    int,
+    Field(
+        description="LeadID from the portal, a supplied export or a successful creation."
+    ),
+]
+FirstName = Annotated[
+    str,
+    Field(description="Given name, required with last_name when full_name is absent."),
+]
+LastName = Annotated[
+    str,
+    Field(
+        description="Family name, required with first_name when full_name is absent."
+    ),
+]
+FullName = Annotated[
+    str,
+    Field(
+        description="Contact name, required unless both first_name and last_name are supplied."
+    ),
+]
+CellPhone = Annotated[
+    str, Field(description="Mobile number. Required for creation only.")
+]
+Email = Annotated[
+    str, Field(description="Primary email address. Required for creation only.")
+]
 CaseType = Annotated[str, Field(description="Case type configured in the portal.")]
 LeadProvider = Annotated[str, Field(description="Source that supplied the lead.")]
 Status = Annotated[str, Field(description="Intake status configured in the portal.")]
-Summary = Annotated[str, Field(description="Case summary without sensitive identifiers.")]
+Summary = Annotated[
+    str, Field(description="Case summary without sensitive identifiers.")
+]
 Assignee = Annotated[str, Field(description="Staff member managing the intake.")]
 Owner = Annotated[str, Field(description="Owner responsible for the matter.")]
 Referral = Annotated[str, Field(description="How the contact heard about the firm.")]
@@ -163,16 +189,29 @@ County = Annotated[str, Field(description="County of residence.")]
 HomePhone = Annotated[str, Field(description="Home telephone number.")]
 BusinessPhone = Annotated[str, Field(description="Work telephone number.")]
 BusinessName = Annotated[str, Field(description="Name of the business.")]
-BirthDate = Annotated[str, Field(description="Date of birth in YYYY-MM-DD format, only when necessary.")]
-ContactPreference = Annotated[str, Field(description="Preferred way to contact the lead.")]
-ContactTime = Annotated[str, Field(description="Preferred contact window with local time zone.")]
+BirthDate = Annotated[
+    str, Field(description="Date of birth in YYYY-MM-DD format, only when necessary.")
+]
+ContactPreference = Annotated[
+    str, Field(description="Preferred way to contact the lead.")
+]
+ContactTime = Annotated[
+    str, Field(description="Preferred contact window with local time zone.")
+]
 CaseRole = Annotated[str, Field(description="Role of the contact in this matter.")]
 ContactType = Annotated[str, Field(description="Contact category in the portal.")]
 CampaignName = Annotated[str, Field(description="Campaign that generated the lead.")]
-Conversation = Annotated[str, Field(description="Factual note without sensitive identifiers.")]
-FieldName = Annotated[str, Field(description="Custom API name from the Intake Form Builder.")]
+Conversation = Annotated[
+    str, Field(description="Factual note without sensitive identifiers.")
+]
+FieldName = Annotated[
+    str, Field(description="Custom API name from the Intake Form Builder.")
+]
 FieldValue = Annotated[str, Field(description="New nonblank field content.")]
-CustomFields = Annotated[str, Field(description="JSON object string mapping custom API field names to values.")]
+CustomFields = Annotated[
+    str,
+    Field(description="JSON object string mapping custom API field names to values."),
+]
 
 
 # ── Create Leads / Intakes ─────────────────────────────────────────────────────
