@@ -135,10 +135,11 @@ def test_tools_list_matches_stdio_and_requests_share_no_session(monkeypatch) -> 
     assert {tool["name"]: _input_schema(tool) for tool in first_result["tools"]} == {
         tool.name: _input_schema(tool) for tool in stdio.tools
     }
-    assert [tool["annotations"] for tool in first_result["tools"]] == [
-        tool.annotations.model_dump(by_alias=True, exclude_unset=True)
-        for tool in stdio.tools
-    ]
+    for http_tool, tool in zip(first_result["tools"], stdio.tools, strict=True):
+        assert tool.annotations is not None
+        assert http_tool["annotations"] == tool.annotations.model_dump(
+            by_alias=True, exclude_unset=True
+        )
     assert [tool["name"] for tool in second_result["tools"]] == http_names
     assert "mcp-session-id" not in first.headers
     assert "mcp-session-id" not in second.headers

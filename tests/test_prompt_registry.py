@@ -8,6 +8,7 @@ from unittest.mock import Mock
 
 import pytest
 from mcp import Client
+from mcp.types import TextContent
 
 from lawruler_mcp import client as api, server
 
@@ -48,6 +49,7 @@ def test_public_guidance_preserves_ssn_warning_and_create_only_requirements():
     assert "required_for_most_operations" not in fields
     for tool in asyncio.run(server.mcp.list_tools()):
         assert "ssn" not in tool.input_schema["properties"]
+    assert server.mcp.instructions is not None
     assert "Only creation requires" in server.mcp.instructions
 
 
@@ -83,6 +85,7 @@ def test_reserved_field_returns_tool_error_before_post(portal, caplog):
 
     result = asyncio.run(call())
     assert result.is_error and len(result.content) == 1
+    assert isinstance(result.content[0], TextContent)
     assert result.content[0].text == (
         "VALIDATION_ERROR: Invalid argument 'field_name'. "
         "Supply a non-reserved LawRuler custom field name."
@@ -101,10 +104,12 @@ def test_readme_read_and_intake_examples_replay_against_portal(portal):
         async with Client(server.mcp, cache=None) as client:
             result = await client.call_tool("get_lead", {"lead_id": lead_id})
             assert not result.is_error
+            assert isinstance(result.content[0], TextContent)
             assert json.loads(result.content[0].text) == expected
             assert portal.call_args.kwargs["data"]["Operation"] == "GetStatus"
             assert portal.call_args.kwargs["data"]["LeadID"] == str(lead_id)
             create = re.search(r"create_lead\(([^)]+)\)", README)
+            assert create is not None
             args = dict(re.findall(r'(\w+)="([^"]+)"', create[1]))
             created = await client.call_tool("create_lead", args)
             assert not created.is_error

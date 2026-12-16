@@ -331,6 +331,7 @@ def test_ordered_tools_and_effects():
         overwrite = (
             tool.name.startswith(("update_", "set_")) or tool.name == "add_tags_to_lead"
         )
+        assert tool.annotations is not None
         assert tool.annotations.model_dump(by_alias=True, exclude_unset=True) == {
             "readOnlyHint": read,
             "destructiveHint": overwrite,

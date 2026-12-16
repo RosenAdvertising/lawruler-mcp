@@ -10,6 +10,7 @@ from unittest.mock import patch
 import pytest
 import requests
 from mcp import Client
+from mcp.types import TextContent
 
 
 def pytest_configure(config):
@@ -89,6 +90,7 @@ def gold_adapter(monkeypatch):
                     with patch.object(requests.Session, "post", side_effect=[failure]):
                         result = await client.call_tool("get_lead", {"lead_id": 42})
                     assert result.is_error and len(result.content) == 1
+                    assert isinstance(result.content[0], TextContent)
                     return result.content[0].text
 
                 yield SimpleNamespace(

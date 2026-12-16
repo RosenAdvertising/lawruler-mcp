@@ -39,7 +39,7 @@ def test_release_versions_and_configuration():
     example = (ROOT / ".env.example").read_text()
     assert variables.keys() == set(re.findall(r"^([A-Z_]+)=", example, re.M))
     install = README.split("## Connect a client")[0]
-    assert variables.keys() == set(re.findall(r"^\| `([A-Z_]+)` \|", install, re.M))
+    assert variables.keys() == set(re.findall(r"^\| `([A-Z_]+)` +\|", install, re.M))
     for target in re.findall(r"\]\(([^):#]+)(?:#[^)]+)?\)", README):
         assert (ROOT / target).is_file()
 
@@ -81,7 +81,7 @@ def test_readme_matches_discovery():
         table = README.split(f"<!-- {section}:start -->", 1)[1].split(
             f"<!-- {section}:end -->", 1
         )[0]
-        return re.findall(r"^\| `([^`]+)` \| ([^|]+) \|", table, re.M)
+        return re.findall(r"^\| `([^`]+)` +\| ([^|]+?) +\|", table, re.M)
 
     def prompt_arguments(prompt):
         return (
@@ -95,18 +95,20 @@ def test_readme_matches_discovery():
     tools = asyncio.run(server.mcp.list_tools())
     prompts = asyncio.run(server.mcp.list_prompts())
     resources = asyncio.run(server.mcp.list_resources())
-    effects = {
-        t.name: "Read" if t.annotations.read_only_hint else "Write" for t in tools
-    }
+    effects = {}
+    for tool in tools:
+        assert tool.annotations is not None
+        effects[tool.name] = "Read" if tool.annotations.read_only_hint else "Write"
     assert sorted(rows("tools")) == sorted(effects.items())
     assert sorted(rows("prompts")) == sorted(
         (p.name, prompt_arguments(p)) for p in prompts
     )
     formats = {"application/json": "JSON", "text/markdown": "Markdown"}
-    assert sorted(rows("resources")) == sorted(
-        (str(r.uri), formats[r.mime_type]) for r in resources
-    )
-    assert all(r.title and r.description for r in resources)
+    expected_resources = []
+    for resource in resources:
+        assert resource.title and resource.description and resource.mime_type
+        expected_resources.append((str(resource.uri), formats[resource.mime_type]))
+    assert sorted(rows("resources")) == sorted(expected_resources)
     assert all(arg.description for prompt in prompts for arg in prompt.arguments or [])
     reads = sum(effect == "Read" for effect in effects.values())
     assert (

@@ -36,16 +36,16 @@ uv run --locked lawruler-mcp-setup
 
 Setup asks for the portal URL and API key, tests the connection with a lead lookup, then saves the settings. You can also supply the settings in the server process environment. Restart the server after changing them.
 
-| Variable | Required | Source or default |
-| --- | --- | --- |
-| `LAWRULER_BASE_URL` | Yes | Portal origin such as `https://yourfirm.lawruler.com`, saved by setup. |
-| `LAWRULER_API_KEY` | Yes | API key from 3rd Party Integrations, saved by setup. |
-| `LAWRULER_MCP_USE_KEYRING` | No | Defaults to `1`. Use `0`, `false`, `no` or `off` to disable the OS keyring. |
-| `LAWRULER_MCP_TRANSPORT` | No | Defaults to `stdio`. Use `streamable-http` for [HTTP mode](#http-mode). |
-| `LAWRULER_MCP_HOST` | No | HTTP bind address, default `127.0.0.1`. |
-| `PORT` | No | HTTP port, default `8080`. |
-| `LAWRULER_MCP_ALLOWED_HOSTS` | Off loopback | Allowed Host headers, comma-separated, for example `mcp.example.com:8080`. |
-| `LAWRULER_MCP_ALLOWED_ORIGINS` | No | Allowed browser origins for an off-loopback bind, comma-separated. |
+| Variable                       | Required     | Source or default                                                           |
+| ------------------------------ | ------------ | --------------------------------------------------------------------------- |
+| `LAWRULER_BASE_URL`            | Yes          | Portal origin such as `https://yourfirm.lawruler.com`, saved by setup.      |
+| `LAWRULER_API_KEY`             | Yes          | API key from 3rd Party Integrations, saved by setup.                        |
+| `LAWRULER_MCP_USE_KEYRING`     | No           | Defaults to `1`. Use `0`, `false`, `no` or `off` to disable the OS keyring. |
+| `LAWRULER_MCP_TRANSPORT`       | No           | Defaults to `stdio`. Use `streamable-http` for [HTTP mode](#http-mode).     |
+| `LAWRULER_MCP_HOST`            | No           | HTTP bind address, default `127.0.0.1`.                                     |
+| `PORT`                         | No           | HTTP port, default `8080`.                                                  |
+| `LAWRULER_MCP_ALLOWED_HOSTS`   | Off loopback | Allowed Host headers, comma-separated, for example `mcp.example.com:8080`.  |
+| `LAWRULER_MCP_ALLOWED_ORIGINS` | No           | Allowed browser origins for an off-loopback bind, comma-separated.          |
 
 ## Connect a client
 
@@ -87,7 +87,13 @@ Add this entry to `.cursor/mcp.json`.
   "mcpServers": {
     "lawruler": {
       "command": "uv",
-      "args": ["run", "--locked", "--directory", "/absolute/path/to/lawruler-mcp", "lawruler-mcp"]
+      "args": [
+        "run",
+        "--locked",
+        "--directory",
+        "/absolute/path/to/lawruler-mcp",
+        "lawruler-mcp"
+      ]
     }
   }
 }
@@ -118,47 +124,53 @@ Only the three create tools require `cell_phone`, primary `email` and either `fu
 Reads and updates use `lead_id`. Send at least one meaningful change per update. For example, `update_lead_contact_info(lead_id=42, city="Example City")` leaves the phone and email alone.
 
 <!-- tools:start -->
-| Tool | Effect | Purpose |
-| --- | --- | --- |
-| `get_lead` | Read | Return the fields LawRuler supplies for one LeadID. |
-| `create_lead` | Write | Open an intake with duplicate checking enabled. |
-| `create_lead_full` | Write | Include optional address, birth date or contact preferences. |
-| `create_lead_obo` | Write | Create a separate matter for a known contact without duplicate checking. |
-| `update_lead_status` | Write | Replace the intake status. |
-| `update_lead_assignee` | Write | Assign a staff member. |
-| `update_lead_owner` | Write | Set the owner responsible for the matter. |
-| `update_lead_case_type` | Write | Change the case classification. |
-| `update_lead_summary` | Write | Replace the case summary. |
-| `add_conversation_note` | Write | Add a factual note to the record. |
-| `add_tags_to_lead` | Write | Update comma-separated tags. This may replace existing tags. |
-| `update_lead_language` | Write | Set the preferred language. |
-| `update_lead_contact_info` | Write | Change selected phone, email or address fields. |
-| `set_custom_field` | Write | Set one field by its API name from the Intake Form Builder. |
-| `update_lead_fields` | Write | Update several fields, optionally passing `custom_fields_json` as a JSON object string. |
+
+| Tool                       | Effect | Purpose                                                                                 |
+| -------------------------- | ------ | --------------------------------------------------------------------------------------- |
+| `get_lead`                 | Read   | Return the fields LawRuler supplies for one LeadID.                                     |
+| `create_lead`              | Write  | Open an intake with duplicate checking enabled.                                         |
+| `create_lead_full`         | Write  | Include optional address, birth date or contact preferences.                            |
+| `create_lead_obo`          | Write  | Create a separate matter for a known contact without duplicate checking.                |
+| `update_lead_status`       | Write  | Replace the intake status.                                                              |
+| `update_lead_assignee`     | Write  | Assign a staff member.                                                                  |
+| `update_lead_owner`        | Write  | Set the owner responsible for the matter.                                               |
+| `update_lead_case_type`    | Write  | Change the case classification.                                                         |
+| `update_lead_summary`      | Write  | Replace the case summary.                                                               |
+| `add_conversation_note`    | Write  | Add a factual note to the record.                                                       |
+| `add_tags_to_lead`         | Write  | Update comma-separated tags. This may replace existing tags.                            |
+| `update_lead_language`     | Write  | Set the preferred language.                                                             |
+| `update_lead_contact_info` | Write  | Change selected phone, email or address fields.                                         |
+| `set_custom_field`         | Write  | Set one field by its API name from the Intake Form Builder.                             |
+| `update_lead_fields`       | Write  | Update several fields, optionally passing `custom_fields_json` as a JSON object string. |
+
 <!-- tools:end -->
 
 ## Prompts
 
 <!-- prompts:start -->
-| Prompt | Arguments | Outcome |
-| --- | --- | --- |
-| `new_intake_workflow` | `full_name`, `cell_phone`, `email`, `case_type`, optional `lead_provider` | Open an intake and check the saved record. |
-| `intake_status_progression` | `lead_id` | Record a verified milestone and check the resulting status. |
-| `lead_triage_report` | None | Rank supplied LeadIDs for follow-up and report gaps without writing. |
-| `intake_call_wrapup` | `lead_id` | Save requested notes and changes after a call, then check them. |
+
+| Prompt                      | Arguments                                                                 | Outcome                                                              |
+| --------------------------- | ------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| `new_intake_workflow`       | `full_name`, `cell_phone`, `email`, `case_type`, optional `lead_provider` | Open an intake and check the saved record.                           |
+| `intake_status_progression` | `lead_id`                                                                 | Record a verified milestone and check the resulting status.          |
+| `lead_triage_report`        | None                                                                      | Rank supplied LeadIDs for follow-up and report gaps without writing. |
+| `intake_call_wrapup`        | `lead_id`                                                                 | Save requested notes and changes after a call, then check them.      |
+
 <!-- prompts:end -->
 
 ## Resources
 
 <!-- resources:start -->
-| Resource | Format | Contents |
-| --- | --- | --- |
-| `lawruler://capabilities` | JSON | Registry counts, tool effects, prompt arguments and resource URIs. |
-| `lawruler://guide/workflows` | Markdown | Steps for intake, review, status and custom fields. |
-| `lawruler://reference/safety` | Markdown | Access, privacy, write effects and error recovery. |
-| `lawruler://lead_status_options` | JSON | Common statuses. Your portal may define others. |
-| `lawruler://lead_fields_reference` | JSON | Creation requirements, field names and reserved parameters. |
-| `lawruler://security-notes` | Markdown | Compatibility alias for the safety reference. |
+
+| Resource                           | Format   | Contents                                                           |
+| ---------------------------------- | -------- | ------------------------------------------------------------------ |
+| `lawruler://capabilities`          | JSON     | Registry counts, tool effects, prompt arguments and resource URIs. |
+| `lawruler://guide/workflows`       | Markdown | Steps for intake, review, status and custom fields.                |
+| `lawruler://reference/safety`      | Markdown | Access, privacy, write effects and error recovery.                 |
+| `lawruler://lead_status_options`   | JSON     | Common statuses. Your portal may define others.                    |
+| `lawruler://lead_fields_reference` | JSON     | Creation requirements, field names and reserved parameters.        |
+| `lawruler://security-notes`        | Markdown | Compatibility alias for the safety reference.                      |
+
 <!-- resources:end -->
 
 ## Safety
@@ -191,16 +203,16 @@ Custom field names must match `[A-Za-z_][A-Za-z0-9_]*` after Unicode normalizati
 
 Tool failures return `isError` with a code and a recovery step.
 
-| Symptom | What to check |
-| --- | --- |
-| `AUTH_FAILED` or `PERMISSION_DENIED` | Run setup again, restart the server and check portal permissions with the administrator. |
-| Server missing in the client | Check the absolute path and whether the client can launch `uv`. Restart after editing the config. |
-| `RATE_LIMITED` | Wait for the indicated interval. On HTTP 429, the server makes up to three attempts with a total wait of at most 60 seconds. Missing or invalid Retry-After values default to 10 seconds. |
-| JSON or unexpected token errors | Reserve stdout for MCP messages. Run setup and verify separately from the server. |
-| HTTP mode will not start | Check that `PORT` is an integer and configure allowed hosts for a non-loopback bind. |
-| `NOT_FOUND` or `UNSUPPORTED` | Check the portal URL, LeadID and available portal features. |
-| `VALIDATION_ERROR` | Check the named argument, creation requirements and reserved fields. |
-| `TIMEOUT` or `UPSTREAM_ERROR` | Check whether a write persisted before retrying. The server uses 3.05-second connect and 30-second read timeouts. It only retries HTTP 429. |
+| Symptom                              | What to check                                                                                                                                                                             |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `AUTH_FAILED` or `PERMISSION_DENIED` | Run setup again, restart the server and check portal permissions with the administrator.                                                                                                  |
+| Server missing in the client         | Check the absolute path and whether the client can launch `uv`. Restart after editing the config.                                                                                         |
+| `RATE_LIMITED`                       | Wait for the indicated interval. On HTTP 429, the server makes up to three attempts with a total wait of at most 60 seconds. Missing or invalid Retry-After values default to 10 seconds. |
+| JSON or unexpected token errors      | Reserve stdout for MCP messages. Run setup and verify separately from the server.                                                                                                         |
+| HTTP mode will not start             | Check that `PORT` is an integer and configure allowed hosts for a non-loopback bind.                                                                                                      |
+| `NOT_FOUND` or `UNSUPPORTED`         | Check the portal URL, LeadID and available portal features.                                                                                                                               |
+| `VALIDATION_ERROR`                   | Check the named argument, creation requirements and reserved fields.                                                                                                                      |
+| `TIMEOUT` or `UPSTREAM_ERROR`        | Check whether a write persisted before retrying. The server uses 3.05-second connect and 30-second read timeouts. It only retries HTTP 429.                                               |
 
 ## Development
 

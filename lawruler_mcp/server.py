@@ -126,13 +126,22 @@ See lawruler://capabilities for discovery, lawruler://guide/workflows for exampl
 
 
 READ = ToolAnnotations(
-    readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=True
+    read_only_hint=True,
+    destructive_hint=False,
+    idempotent_hint=True,
+    open_world_hint=True,
 )
 ADDITION = ToolAnnotations(
-    readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=True
+    read_only_hint=False,
+    destructive_hint=False,
+    idempotent_hint=False,
+    open_world_hint=True,
 )
 OVERWRITE = ToolAnnotations(
-    readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=True
+    read_only_hint=False,
+    destructive_hint=True,
+    idempotent_hint=True,
+    open_world_hint=True,
 )
 
 
@@ -640,14 +649,15 @@ async def capabilities_resource() -> str:
     tools = await mcp.list_tools()
     prompts = await mcp.list_prompts()
     resources = await mcp.list_resources()
-    entries = {
-        tool.name: {
+    entries = {}
+    for tool in tools:
+        if tool.annotations is None:
+            raise RuntimeError(f"Missing annotations for {tool.name}")
+        entries[tool.name] = {
             "class": "R" if tool.annotations.read_only_hint else "W",
             "group": TOOL_GROUP,
             "pagination": None,
         }
-        for tool in tools
-    }
     reads = sum(entry["class"] == "R" for entry in entries.values())
     return json.dumps(
         {
