@@ -1,9 +1,7 @@
-"""Regressions for PUBLIC2: no credentials/writes cross invalid boundaries."""
+"""Reject invalid portals and writes before sending any credentials."""
 
 import asyncio
 import json
-import subprocess
-import sys
 from pathlib import Path
 from unittest.mock import Mock
 
@@ -148,6 +146,8 @@ def invoke(name, args):
     ],
 )
 def test_blank_creates_reject_before_post(client, name, args):
+    # Supply required contact data so a missing name is tested independently.
+    args = {"cell_phone": "555-0100", "email": "caller@example.com", **args}
     result = invoke(name, args)
     assert result.is_error
     assert "full_name or both first_name and last_name" in first_text(result)
@@ -223,6 +223,8 @@ def test_control_only_updates_reject_before_post(client, name, args):
             "example@example.invalid",
         ),
         ("update_lead_fields", {"status": "New Lead"}, "Status", "New Lead"),
+        ("add_tags_to_lead", {"tags": "intake,urgent"}, "Tags", "intake,urgent"),
+        ("update_lead_fields", {"tags": "intake,urgent"}, "Tags", "intake,urgent"),
         ("update_lead_fields", {"custom_fields_json": '{"custom1":0}'}, "custom1", "0"),
         (
             "update_lead_fields",
@@ -302,34 +304,52 @@ def test_verify_success_is_fixed_and_never_prints_record(monkeypatch, capsys):
     client.get_lead.assert_called_once_with(1)
 
 
-def test_ordered_tool_definitions_byte_identical_to_head(tmp_path):
-    repo = Path(__file__).resolve().parents[1]
-    baseline = subprocess.check_output(
-        ["git", "show", "HEAD:lawruler_mcp/server.py"], cwd=repo
-    )
-    baseline_path = tmp_path / "baseline_server.py"
-    baseline_path.write_bytes(baseline)
-    script = """
-import asyncio, importlib.util, json, sys
-spec = importlib.util.spec_from_file_location('baseline_server', sys.argv[1])
-module = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(module)
-print(json.dumps([tool.model_dump(mode='json', by_alias=True) for tool in asyncio.run(module.mcp.list_tools())], ensure_ascii=False))
-"""
-    before = subprocess.check_output(
-        [sys.executable, "-c", script, str(baseline_path)], cwd=repo
-    )
-    after = (
-        json.dumps(
-            [
-                tool.model_dump(mode="json", by_alias=True)
-                for tool in asyncio.run(server.mcp.list_tools())
-            ],
-            ensure_ascii=False,
+def test_ordered_tools_and_effects():
+    tools = asyncio.run(server.mcp.list_tools())
+    assert [tool.name for tool in tools] == [
+        "create_lead",
+        "create_lead_full",
+        "create_lead_obo",
+        "get_lead",
+        "update_lead_status",
+        "update_lead_assignee",
+        "update_lead_owner",
+        "update_lead_case_type",
+        "update_lead_summary",
+        "add_conversation_note",
+        "add_tags_to_lead",
+        "update_lead_language",
+        "update_lead_contact_info",
+        "set_custom_field",
+        "update_lead_fields",
+    ]
+    capabilities = json.loads(asyncio.run(server.capabilities_resource()))
+    for tool in tools:
+        read = tool.name == "get_lead"
+        assert capabilities["tools"][tool.name]["class"] == ("R" if read else "W")
+        create = tool.name.startswith("create_")
+        overwrite = (
+            tool.name.startswith(("update_", "set_")) or tool.name == "add_tags_to_lead"
         )
-        + "\n"
-    ).encode()
-    assert before == after
+        assert tool.annotations is not None
+        assert tool.annotations.model_dump(by_alias=True, exclude_unset=True) == {
+            "readOnlyHint": read,
+            "destructiveHint": overwrite,
+            "idempotentHint": read or overwrite,
+            "openWorldHint": True,
+        }
+        schema = tool.input_schema
+        assert "confirm" not in schema["properties"]
+        assert all(prop.get("description") for prop in schema["properties"].values())
+        required = set(schema["required"])
+        if create:
+            assert required == {"cell_phone", "email"}
+            assert {"full_name", "first_name", "last_name"} <= schema[
+                "properties"
+            ].keys()
+        else:
+            assert "lead_id" in required
+            assert not required.intersection({"cell_phone", "email"})
 
 
 def test_installed_stdio_starts_without_configuration(monkeypatch):

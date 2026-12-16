@@ -12,7 +12,6 @@ from unicode_blank_sweep import API_NAMES, forms, routes_for
 
 
 # All old name-rule P*/S* rejections except the two actual blank symbols.
-# First 25 are the round-4 findings; the remaining nine close its capped audit.
 VISIBLE_POINTS = (
     0x060D,
     0x066B,

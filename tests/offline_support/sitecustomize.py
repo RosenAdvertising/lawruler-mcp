@@ -3,7 +3,7 @@
 Keep credential fallback files and test artifacts inside the requested evidence
 directory without changing HOME or accessing the user's keyring. Subprocesses
 inherit the same isolation. Mocked HTTP/ASGI tests still work; real DNS/connects
-fail immediately. Loopback bind is left to the actual sandbox policy.
+fail immediately and leave a marker even if the command catches the error.
 """
 
 import os
@@ -12,6 +12,7 @@ import socket
 
 
 def _no_network(*args, **kwargs):
+    (Path(os.environ["LAWRULER_OFFLINE_CONFIG_DIR"]) / "network-attempt").touch()
     raise AssertionError("Real network access is forbidden in offline tests")
 
 

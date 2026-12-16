@@ -545,7 +545,7 @@ def main():
             }
         )
     )
-    if args.label == "after" or args.label.startswith("round5-after"):
+    if args.label == "after" or args.label.endswith("-after"):
         assert not escapes and not problems, "See sweep JSON for failures"
         assert not counts["visible_value_rejections"]
         assert not counts["name_oracle_mismatches"]

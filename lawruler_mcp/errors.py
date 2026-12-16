@@ -10,56 +10,72 @@ class LawRulerToolError(ToolError):
 class MissingCredentialsError(LawRulerToolError):
     def __init__(self):
         super().__init__(
-            "LawRuler credentials are missing. Run `lawruler-mcp-setup` or set "
-            "LAWRULER_API_KEY and LAWRULER_BASE_URL. Restart the MCP server after changing credentials."
+            "AUTH_FAILED: LawRuler credentials are missing. Run lawruler-mcp-setup "
+            "or set LAWRULER_API_KEY and LAWRULER_BASE_URL, then restart the server."
         )
 
 
 class AuthenticationError(LawRulerToolError):
     def __init__(self):
         super().__init__(
-            "LawRuler authentication was rejected. Reauthorize with `lawruler-mcp-setup`."
+            "AUTH_FAILED: LawRuler rejected the API key. Run lawruler-mcp-setup and restart the server."
         )
 
 
 class PermissionDeniedError(LawRulerToolError):
     def __init__(self):
         super().__init__(
-            "LawRuler access denied: the connected account lacks permission for this action (or the authorization expired; re-run lawruler-mcp-setup if so)."
+            "PERMISSION_DENIED: LawRuler denied this action. Ask the portal administrator to check access."
         )
 
 
 class TransportError(LawRulerToolError):
     def __init__(self, *, timed_out: bool):
         reason = (
-            "LawRuler request timed out."
+            "TIMEOUT: LawRuler request timed out"
             if timed_out
-            else "Could not connect to LawRuler."
+            else "UPSTREAM_ERROR: Could not connect to LawRuler"
         )
         super().__init__(
-            f"{reason} The outcome is unknown; check whether the action completed before retrying."
+            f"{reason} and the outcome is unknown. Check whether the action completed before retrying."
         )
 
 
 class VendorHTTPError(LawRulerToolError):
     def __init__(self, status: int, reason: str):
-        super().__init__(f"LawRuler request failed (HTTP {status}): {reason}.")
+        if status == 501:
+            message = "UNSUPPORTED: LawRuler does not support this operation. Check the portal's available features."
+        elif status in (400, 422) and reason in {"invalid_request", "validation_error"}:
+            message = (
+                f"VALIDATION_ERROR: LawRuler rejected the request (HTTP {status}, {reason}). "
+                "Check the submitted fields against the portal configuration."
+            )
+        else:
+            message = (
+                f"UPSTREAM_ERROR: LawRuler request failed (HTTP {status}, {reason}). "
+                "Check the record in the portal before retrying."
+            )
+        super().__init__(message)
 
 
 class RateLimitError(LawRulerToolError):
-    def __init__(self, retry_after: int):
+    def __init__(self, retry_after: int, *, retries: int):
+        noun = "retry" if retries == 1 else "retries"
         super().__init__(
-            f"LawRuler rate limit reached. Retry after {retry_after} seconds."
+            f"RATE_LIMITED: LawRuler rate limit reached after {retries} automatic {noun}. "
+            f"Retry after {retry_after} seconds."
         )
 
 
 class NotFoundError(LawRulerToolError):
     def __init__(self):
         super().__init__(
-            "LawRuler endpoint was not found (HTTP 404). Check the configured portal URL and API endpoint."
+            "NOT_FOUND: LawRuler returned HTTP 404. Check the portal URL and the LeadID used with get_lead."
         )
 
 
 class ArgumentError(LawRulerToolError):
     def __init__(self, argument: str, expected: str):
-        super().__init__(f"Invalid argument '{argument}': expected {expected}.")
+        super().__init__(
+            f"VALIDATION_ERROR: Invalid argument '{argument}'. Supply {expected}."
+        )

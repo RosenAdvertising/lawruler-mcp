@@ -1,10 +1,9 @@
 import asyncio
 import logging
+import os
 import subprocess
-import threading
-from http.server import BaseHTTPRequestHandler, HTTPServer
-from unittest.mock import Mock
 from typing import Any, cast
+from unittest.mock import Mock
 
 import pytest
 import requests
@@ -59,8 +58,8 @@ def test_missing_credentials_result_is_actionable(monkeypatch):
     text = result_text(call_tool("get_lead", {"lead_id": 1}))
 
     assert text == (
-        "LawRuler credentials are missing. Run `lawruler-mcp-setup` or set "
-        "LAWRULER_API_KEY and LAWRULER_BASE_URL. Restart the MCP server after changing credentials."
+        "AUTH_FAILED: LawRuler credentials are missing. Run lawruler-mcp-setup or set "
+        "LAWRULER_API_KEY and LAWRULER_BASE_URL, then restart the server."
     )
 
 
@@ -69,17 +68,20 @@ def test_missing_credentials_result_is_actionable(monkeypatch):
     [
         (
             401,
-            "LawRuler authentication was rejected. Reauthorize with `lawruler-mcp-setup`.",
+            "AUTH_FAILED: LawRuler rejected the API key. Run lawruler-mcp-setup and restart the server.",
         ),
         (
             403,
-            "LawRuler access denied: the connected account lacks permission for this action (or the authorization expired; re-run lawruler-mcp-setup if so).",
+            "PERMISSION_DENIED: LawRuler denied this action. Ask the portal administrator to check access.",
         ),
         (
             404,
-            "LawRuler endpoint was not found (HTTP 404). Check the configured portal URL and API endpoint.",
+            "NOT_FOUND: LawRuler returned HTTP 404. Check the portal URL and the LeadID used with get_lead.",
         ),
-        (400, "LawRuler request failed (HTTP 400): validation_error."),
+        (
+            400,
+            "VALIDATION_ERROR: LawRuler rejected the request (HTTP 400, validation_error). Check the submitted fields against the portal configuration.",
+        ),
     ],
 )
 def test_http_classes_are_actionable_and_sanitized(monkeypatch, status, expected):
@@ -101,7 +103,10 @@ def test_unrecognized_vendor_reason_is_not_echoed(monkeypatch):
 
     text = result_text(call_tool("get_lead", {"lead_id": 5}))
 
-    assert text == "LawRuler request failed (HTTP 500): request_rejected."
+    assert (
+        text
+        == "UPSTREAM_ERROR: LawRuler request failed (HTTP 500, request_rejected). Check the record in the portal before retrying."
+    )
     assert secret not in text
 
 
@@ -119,7 +124,10 @@ def test_429_retry_hint_is_parsed_and_capped(monkeypatch, header, expected, slee
 
     text = result_text(call_tool("get_lead", {"lead_id": 5}))
 
-    assert text == f"LawRuler rate limit reached. Retry after {expected} seconds."
+    assert (
+        text
+        == f"RATE_LIMITED: LawRuler rate limit reached after {len(waits)} automatic retries. Retry after {expected} seconds."
+    )
     assert waits == ([] if header == "900000" else [sleep, sleep])
     if header != "900000":
         assert header not in text
@@ -133,11 +141,11 @@ def test_429_retry_hint_is_parsed_and_capped(monkeypatch, header, expected, slee
     [
         (
             "not-json SECRET",
-            "Invalid argument 'custom_fields_json': expected a JSON object.",
+            "VALIDATION_ERROR: Invalid argument 'custom_fields_json'. Supply a JSON object.",
         ),
         (
             '{"Key":"secret"}',
-            "Invalid argument 'custom_fields_json': expected an object without reserved keys.",
+            "VALIDATION_ERROR: Invalid argument 'custom_fields_json'. Supply an object without reserved keys.",
         ),
     ],
 )
@@ -160,7 +168,10 @@ def test_schema_validation_does_not_echo_input_value_or_unknown_name(caplog):
         result = call_tool("get_lead", {"lead_id": sentinel, "attacker-key": sentinel})
 
     text = result_text(result)
-    assert text == "Invalid argument 'lead_id': expected integer."
+    assert (
+        text
+        == "VALIDATION_ERROR: Invalid argument 'lead_id'. Supply a value of type integer."
+    )
     assert sentinel not in text
     assert "attacker-key" not in text
     assert sentinel not in caplog.text
@@ -177,7 +188,10 @@ def test_unknown_exception_is_masked_and_not_logged(caplog, monkeypatch):
     with caplog.at_level(logging.ERROR):
         result = call_tool("get_lead", {"lead_id": 1})
 
-    assert result_text(result) == "LawRuler tool execution failed."
+    assert (
+        result_text(result)
+        == "UPSTREAM_ERROR: LawRuler tool execution failed. Check the record before retrying."
+    )
     assert sentinel not in caplog.text
     assert "Traceback" not in caplog.text
 
@@ -193,7 +207,10 @@ def test_arbitrary_exception_does_not_unwrap_known_nested_cause(monkeypatch):
     monkeypatch.setattr(server_module, "_c", BrokenClient)
     result = call_tool("get_lead", {"lead_id": 1})
     assert result.is_error is True
-    assert result_text(result) == "LawRuler tool execution failed."
+    assert (
+        result_text(result)
+        == "UPSTREAM_ERROR: LawRuler tool execution failed. Check the record before retrying."
+    )
 
 
 @pytest.mark.parametrize(
@@ -201,14 +218,20 @@ def test_arbitrary_exception_does_not_unwrap_known_nested_cause(monkeypatch):
     [
         (
             requests.Timeout("PRIVATE-ERROR"),
-            "LawRuler request timed out. The outcome is unknown; check whether the action completed before retrying.",
+            "TIMEOUT: LawRuler request timed out and the outcome is unknown. Check whether the action completed before retrying.",
         ),
         (
             requests.ConnectionError("PRIVATE-ERROR"),
-            "Could not connect to LawRuler. The outcome is unknown; check whether the action completed before retrying.",
+            "UPSTREAM_ERROR: Could not connect to LawRuler and the outcome is unknown. Check whether the action completed before retrying.",
         ),
-        (ValueError("PRIVATE-ERROR"), "LawRuler tool execution failed."),
-        (ToolError("PRIVATE-ERROR"), "LawRuler tool execution failed."),
+        (
+            ValueError("PRIVATE-ERROR"),
+            "UPSTREAM_ERROR: LawRuler tool execution failed. Check the record before retrying.",
+        ),
+        (
+            ToolError("PRIVATE-ERROR"),
+            "UPSTREAM_ERROR: LawRuler tool execution failed. Check the record before retrying.",
+        ),
     ],
 )
 def test_transport_and_unclassified_errors(monkeypatch, caplog, error, expected):
@@ -234,7 +257,7 @@ def test_invalid_vendor_json_is_safe(monkeypatch):
     )
     assert (
         result_text(call_tool("get_lead", {"lead_id": 1}))
-        == "LawRuler request failed (HTTP 200): invalid_response."
+        == "UPSTREAM_ERROR: LawRuler request failed (HTTP 200, invalid_response). Check the record in the portal before retrying."
     )
 
 
@@ -242,7 +265,7 @@ def test_nonstring_vendor_code_preserves_status(monkeypatch):
     setup_http(monkeypatch, [Response(500, {"code": ["PRIVATE-RESPONSE"]})])
     assert (
         result_text(call_tool("get_lead", {"lead_id": 1}))
-        == "LawRuler request failed (HTTP 500): request_rejected."
+        == "UPSTREAM_ERROR: LawRuler request failed (HTTP 500, request_rejected). Check the record in the portal before retrying."
     )
 
 
@@ -258,7 +281,8 @@ def test_http_200_json_failure_envelope_is_tool_error(monkeypatch, body):
     result = call_tool("get_lead", {"lead_id": 1})
     assert result.is_error is True
     assert (
-        result_text(result) == "LawRuler request failed (HTTP 200): request_rejected."
+        result_text(result)
+        == "UPSTREAM_ERROR: LawRuler request failed (HTTP 200, request_rejected). Check the record in the portal before retrying."
     )
 
 
@@ -267,7 +291,8 @@ def test_http_200_plaintext_failure_is_tool_error(monkeypatch):
     result = call_tool("get_lead", {"lead_id": 1})
     assert result.is_error is True
     assert (
-        result_text(result) == "LawRuler request failed (HTTP 200): request_rejected."
+        result_text(result)
+        == "UPSTREAM_ERROR: LawRuler request failed (HTTP 200, request_rejected). Check the record in the portal before retrying."
     )
 
 
@@ -279,7 +304,8 @@ def test_http_200_xml_error_envelope_is_tool_error(monkeypatch):
     result = call_tool("get_lead", {"lead_id": 1})
     assert result.is_error is True
     assert (
-        result_text(result) == "LawRuler request failed (HTTP 200): request_rejected."
+        result_text(result)
+        == "UPSTREAM_ERROR: LawRuler request failed (HTTP 200, request_rejected). Check the record in the portal before retrying."
     )
 
 
@@ -298,8 +324,8 @@ def test_http_200_empty_or_malformed_success_envelopes_are_errors(
     result = call_tool("get_lead", {"lead_id": 1})
     assert result.is_error is True
     assert result_text(result) in {
-        "LawRuler request failed (HTTP 200): request_rejected.",
-        "LawRuler request failed (HTTP 200): invalid_response.",
+        "UPSTREAM_ERROR: LawRuler request failed (HTTP 200, request_rejected). Check the record in the portal before retrying.",
+        "UPSTREAM_ERROR: LawRuler request failed (HTTP 200, invalid_response). Check the record in the portal before retrying.",
     }
 
 
@@ -308,7 +334,7 @@ def test_empty_failure_bodies_remain_errors(monkeypatch, response):
     setup_http(monkeypatch, [response])
     result = call_tool("get_lead", {"lead_id": 1})
     assert result.is_error is True
-    assert result_text(result).startswith(("LawRuler ", "Lawruler "))
+    assert result_text(result).startswith(("UPSTREAM_ERROR: ", "PERMISSION_DENIED: "))
 
 
 def test_retry_sleep_budget_spans_multiple_429_responses(monkeypatch):
@@ -323,7 +349,10 @@ def test_retry_sleep_budget_spans_multiple_429_responses(monkeypatch):
     monkeypatch.setattr(client_module.time, "sleep", waits.append)
     result = call_tool("get_lead", {"lead_id": 1})
     assert result.is_error is True
-    assert result_text(result) == "LawRuler rate limit reached. Retry after 30 seconds."
+    assert (
+        result_text(result)
+        == "RATE_LIMITED: LawRuler rate limit reached after 1 automatic retry. Retry after 30 seconds."
+    )
     assert waits == [40]
     assert cast(Mock, client.session.post).call_count == 2
 
@@ -357,7 +386,7 @@ def test_write_transport_failure_warns_unknown_outcome(monkeypatch, error):
     result = call_tool("update_lead_status", {"lead_id": 1, "status": "New"})
     assert result.is_error is True
     assert "outcome is unknown" in result_text(result)
-    assert "check whether the action completed before retrying" in result_text(result)
+    assert "Check whether the action completed before retrying" in result_text(result)
     assert "sentinel" not in result_text(result)
 
 
@@ -457,44 +486,37 @@ def test_setup_entrypoint_403_uses_required_permission_guidance(monkeypatch, cap
     assert "PRIVATE" not in output and "fake-key" not in output
 
 
-def test_installed_setup_command_rejects_loopback_before_request():
-    received = []
+@pytest.fixture
+def offline_cli(tmp_path, monkeypatch):
+    """Start the installed command with an empty profile and fail on any connection."""
+    monkeypatch.setenv("LAWRULER_OFFLINE_CONFIG_DIR", str(tmp_path))
+    yield
+    assert not (tmp_path / "network-attempt").exists()
 
-    class UnauthorizedHandler(BaseHTTPRequestHandler):
-        def do_POST(self):
-            received.append(self.path)
-            self.send_response(401)
-            self.end_headers()
-            self.wfile.write(b"PRIVATE-VENDOR-RESPONSE")
 
-        def log_message(self, *_args):
-            pass
-
-    httpd = HTTPServer(("127.0.0.1", 0), UnauthorizedHandler)
-    thread = threading.Thread(target=httpd.serve_forever, daemon=True)
-    thread.start()
-    try:
-        command = subprocess.run(
-            [".venv/bin/lawruler-mcp-setup"],
-            input=f"http://127.0.0.1:{httpd.server_port}\nfake-bad-key\n",
-            capture_output=True,
-            text=True,
-            timeout=10,
-            check=False,
-        )
-    finally:
-        httpd.shutdown()
-        thread.join(timeout=2)
-        httpd.server_close()
+@pytest.mark.parametrize("entry", ["setup", "verify"])
+def test_installed_command_rejects_loopback_before_request(entry, offline_cli):
+    url = "http://127.0.0.1:8080"
+    env = os.environ.copy()
+    if entry == "verify":
+        env["LAWRULER_API_KEY"] = "fake-bad-key"
+        env["LAWRULER_BASE_URL"] = url
+    command = subprocess.run(
+        [f".venv/bin/lawruler-mcp-{entry}"],
+        input=f"{url}\nfake-bad-key\n",
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=10,
+        check=False,
+    )
     assert command.returncode == 1
     assert "LAWRULER_BASE_URL" in command.stdout
-    assert received == []
-    assert "fake-bad-key" not in command.stdout
-    assert "PRIVATE-VENDOR-RESPONSE" not in command.stdout
+    assert "fake-bad-key" not in command.stdout + command.stderr
     assert "Traceback" not in command.stdout + command.stderr
 
 
-def test_installed_verify_command_without_credentials_is_actionable():
+def test_installed_verify_command_without_credentials_is_actionable(offline_cli):
     command = subprocess.run(
         [".venv/bin/lawruler-mcp-verify"],
         capture_output=True,
@@ -505,48 +527,6 @@ def test_installed_verify_command_without_credentials_is_actionable():
     assert command.returncode == 1
     assert "LAWRULER_API_KEY and LAWRULER_BASE_URL" in command.stdout
     assert "lawruler-mcp-setup" in command.stdout
-    assert "Traceback" not in command.stdout + command.stderr
-
-
-def test_installed_verify_command_rejects_loopback_before_request():
-    received = []
-
-    class UnauthorizedHandler(BaseHTTPRequestHandler):
-        def do_POST(self):
-            received.append(self.path)
-            self.send_response(401)
-            self.end_headers()
-            self.wfile.write(b"PRIVATE-VENDOR-RESPONSE")
-
-        def log_message(self, *_args):
-            pass
-
-    httpd = HTTPServer(("127.0.0.1", 0), UnauthorizedHandler)
-    thread = threading.Thread(target=httpd.serve_forever, daemon=True)
-    thread.start()
-    try:
-        import os
-
-        env = os.environ.copy()
-        env["LAWRULER_API_KEY"] = "fake-bad-key"
-        env["LAWRULER_BASE_URL"] = f"http://127.0.0.1:{httpd.server_port}"
-        command = subprocess.run(
-            [".venv/bin/lawruler-mcp-verify"],
-            env=env,
-            capture_output=True,
-            text=True,
-            timeout=10,
-            check=False,
-        )
-    finally:
-        httpd.shutdown()
-        thread.join(timeout=2)
-        httpd.server_close()
-    assert command.returncode == 1
-    assert "LAWRULER_BASE_URL" in command.stdout
-    assert received == []
-    assert "fake-bad-key" not in command.stdout + command.stderr
-    assert "PRIVATE-VENDOR-RESPONSE" not in command.stdout + command.stderr
     assert "Traceback" not in command.stdout + command.stderr
 
 
@@ -606,7 +586,10 @@ def test_unrecognized_and_nested_failure_bodies_never_succeed(
     headers = {"Content-Type": "application/json"} if body.startswith('"') else {}
     setup_http(monkeypatch, [Response(200, "PRIVATE", headers, body)])
     result = call_tool("get_lead", {"lead_id": 1})
-    assert result_text(result) == f"LawRuler request failed (HTTP 200): {expected}."
+    assert (
+        result_text(result)
+        == f"UPSTREAM_ERROR: LawRuler request failed (HTTP 200, {expected}). Check the record in the portal before retrying."
+    )
 
 
 @pytest.mark.parametrize("header", ["60.1", "Thu, 01 Jan 1970 00:01:01 GMT"])
@@ -617,7 +600,7 @@ def test_fractional_and_date_retry_delays_are_not_shortened(monkeypatch, header)
     monkeypatch.setattr(client_module.time, "time", lambda: 0)
     assert (
         result_text(call_tool("get_lead", {"lead_id": 1}))
-        == "LawRuler rate limit reached. Retry after 61 seconds."
+        == "RATE_LIMITED: LawRuler rate limit reached after 0 automatic retries. Retry after 61 seconds."
     )
     assert waits == []
 
