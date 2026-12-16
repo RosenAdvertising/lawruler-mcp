@@ -6,11 +6,11 @@ import unicodedata
 from unittest.mock import Mock
 
 import pytest
-from mcp.types import CallToolRequestParams
 
 from lawruler_mcp import client as client_module, server
 from lawruler_mcp.errors import ArgumentError
 from lawruler_mcp.validation import meaningful_value
+from tests.mcp_test_support import dispatch_tool, first_text
 
 
 CREATE_TOOLS = ("create_lead", "create_lead_full", "create_lead_obo")
@@ -103,17 +103,13 @@ def client(monkeypatch):
 
 
 def invoke(tool, args):
-    return asyncio.run(
-        server.mcp._handle_call_tool(
-            None, CallToolRequestParams(name=tool, arguments=args)
-        )
-    )
+    return asyncio.run(dispatch_tool(tool, args))
 
 
 def rejected(client, tool, args):
     result = invoke(tool, args)
     assert result.is_error
-    assert "Invalid argument" in result.content[0].text
+    assert "Invalid argument" in first_text(result)
     client.session.post.assert_not_called()
     client._post.assert_not_called()
 
@@ -447,7 +443,7 @@ def test_direct_helper_names_are_text_not_containers_or_scalars(client, field, v
 @pytest.mark.parametrize("source", ("standard", "custom", "merged"))
 def test_direct_helper_accepts_split_identity_and_normalized_api_keys(client, source):
     standard = dict(API_CONTACT, FirstName="Jose\u0301", LastName="Garci\u0301a")
-    custom = {"ｃｕｓｔｏｍ１": False}
+    custom: dict[str, str | bool] = {"ｃｕｓｔｏｍ１": False}
     if source == "custom":
         custom.update(standard)
         standard = {}
@@ -461,3 +457,21 @@ def test_direct_helper_accepts_split_identity_and_normalized_api_keys(client, so
     assert data["LastName"] == "Garci\u0301a"
     assert data["Email1"] == API_CONTACT["Email1"]
     assert data["custom1"] is False
+
+
+@pytest.mark.parametrize("name", ["override", "lead_id", "self"])
+@pytest.mark.parametrize("tool", ["set_custom_field", "update_lead_fields"])
+def test_custom_field_names_do_not_bind_python_parameters(client, name, tool):
+    args: dict[str, int | str] = {"lead_id": 7}
+    if tool == "set_custom_field":
+        args.update(field_name=name, value="sample")
+    else:
+        args["custom_fields_json"] = json.dumps({name: "sample"})
+
+    result = invoke(tool, args)
+    assert not result.is_error
+    client.session.post.assert_called_once()
+    data = client.session.post.call_args.kwargs["data"]
+    assert data["LeadID"] == "7"
+    assert data["overridelead"] == "true"
+    assert data[name] == "sample"

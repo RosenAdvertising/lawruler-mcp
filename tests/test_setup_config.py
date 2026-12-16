@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 
@@ -33,7 +34,14 @@ def test_setup_prints_the_readme_claude_desktop_config(monkeypatch, capsys) -> N
     assert _readme_claude_desktop_json() in output
     assert setup.CLAUDE_DESKTOP_CONFIG == _readme_claude_desktop_json()
     assert '"command": "uv"' in output
-    assert '"--directory", "/absolute/path/to/lawruler-mcp", "lawruler-mcp"' in output
+    config = json.loads(setup.CLAUDE_DESKTOP_CONFIG)
+    assert config["mcpServers"]["lawruler"]["args"] == [
+        "run",
+        "--locked",
+        "--directory",
+        "/absolute/path/to/lawruler-mcp",
+        "lawruler-mcp",
+    ]
     assert (
         "Replace /absolute/path/to/lawruler-mcp with the path of your clone" in output
     )

@@ -6,11 +6,11 @@ import unicodedata
 from unittest.mock import Mock
 
 import pytest
-from mcp.types import CallToolRequestParams
 
 from lawruler_mcp import client as client_module, server
 from lawruler_mcp.errors import ArgumentError
 from lawruler_mcp.validation import meaningful_name, meaningful_value
+from tests.mcp_test_support import dispatch_tool
 from unicode_blank_sweep import (
     API_CONTACT,
     API_NAMES,
@@ -141,9 +141,7 @@ def test_all_registered_write_tools_reject_egyptian_blanks_through_mcp(boundary)
             else:
                 field = next(k for k in tool.parameters["properties"] if k != "lead_id")
                 args = {"lead_id": 7, field: value}
-            result = await server.mcp._handle_call_tool(
-                None, CallToolRequestParams(name=tool.name, arguments=args)
-            )
+            result = await dispatch_tool(tool.name, args)
             assert result.is_error, tool.name
             boundary._post.assert_not_called()
 

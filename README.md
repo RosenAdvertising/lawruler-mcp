@@ -60,7 +60,13 @@ Add this entry to `claude_desktop_config.json` in Claude Desktop's developer set
   "mcpServers": {
     "lawruler": {
       "command": "uv",
-      "args": ["run", "--locked", "--directory", "/absolute/path/to/lawruler-mcp", "lawruler-mcp"]
+      "args": [
+        "run",
+        "--locked",
+        "--directory",
+        "/absolute/path/to/lawruler-mcp",
+        "lawruler-mcp"
+      ]
     }
   }
 }

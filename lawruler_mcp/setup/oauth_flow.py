@@ -18,7 +18,13 @@ CLAUDE_DESKTOP_CONFIG = """{
   "mcpServers": {
     "lawruler": {
       "command": "uv",
-      "args": ["run", "--locked", "--directory", "/absolute/path/to/lawruler-mcp", "lawruler-mcp"]
+      "args": [
+        "run",
+        "--locked",
+        "--directory",
+        "/absolute/path/to/lawruler-mcp",
+        "lawruler-mcp"
+      ]
     }
   }
 }"""
