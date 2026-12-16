@@ -1,134 +1,59 @@
-<p align="center"><a href="https://rosenadvertising.com/datalink/?utm_source=github&utm_medium=readme-banner&utm_campaign=lawruler-mcp"><img src="https://image.rosenadvertising.com/datalink/readme-banner-v2.png" alt="DataLink by Rosen Advertising: don't want to install and run this yourself? Get it hosted." width="100%"></a></p>
+<p align="center"><a href="https://rosenadvertising.com/datalink/?utm_source=github&utm_medium=readme-banner&utm_campaign=lawruler-mcp"><img src="https://image.rosenadvertising.com/datalink/readme-banner-v2.png" alt="Ask about hosting with DataLink by Rosen Advertising." width="100%"></a></p>
 
 # LawRuler MCP server
 
-[![CI](https://github.com/RosenAdvertising/lawruler-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/RosenAdvertising/lawruler-mcp/actions/workflows/ci.yml)
-[![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue.svg)](https://www.python.org/downloads/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![MCP 2026-07-28](https://img.shields.io/badge/MCP-2026--07--28-7C3AED.svg)](https://modelcontextprotocol.io)
-[![PyPI version](https://img.shields.io/pypi/v/lawruler-mcp.svg)](https://pypi.org/project/lawruler-mcp/)
+## What it does
 
-Connect Claude and other MCP clients to LawRuler to create leads, track intake status, assign owners, add notes and tags, and update custom fields.
+“What’s the intake status of lead 42?” This Model Context Protocol (MCP) server lets a law firm's intake team check a LawRuler record by ID. Here's the call and a synthetic result.
 
-LawRuler MCP server is a [Model Context Protocol](https://modelcontextprotocol.io) server for LawRuler, the legal CRM and intake platform. It registers 15 tools that read and write LawRuler leads. It runs over stdio by default, for desktop clients such as Claude Desktop, and offers an opt-in stateless Streamable HTTP mode that implements MCP specification 2026-07-28. LawRuler credentials stay on the machine that runs the server: they come from the setup command and your operating system's keyring, never from the client.
+```text
+get_lead(lead_id=42)
+{"LeadID": 42, "Status": "New Lead"}
+```
 
-## Features
+- Review follow-ups for a set of known LeadIDs.
+- Create an intake, check the saved details and assign a staff member.
+- Record a conversation, change a status or update custom fields.
 
-- **Create leads**: create a lead with core fields, with the full field set (address, date of birth, contact preferences), or on behalf of another party without the duplicate check.
-- **Retrieve leads**: look up a lead by LeadID.
-- **Status and assignment**: update a lead's status, assignee, owner and case type.
-- **Notes and tags**: update the case summary, add conversation notes and tags, and set the preferred language.
-- **Contact details**: update phone, email and address.
-- **Custom fields**: set one custom field, or update several standard and custom fields at once.
+## Scope and limits
 
-## Tools
+**15 tools** (1 read · 14 write · 0 delete · 0 unavailable) · **4 prompts** · **6 resources**
 
-The server registers 15 tools.
+Supply a LeadID from LawRuler, an export or a successful create response. The server cannot list, search or delete leads, send retainers or verify signatures. There is no pagination. Reports cover only the supplied IDs. Check access with your portal administrator. LawRuler sets the rate limit and the server handles HTTP 429 as described under [Troubleshooting](#troubleshooting).
 
-| Tool | What it does |
-| --- | --- |
-| `create_lead` | Create a lead with core fields: name, phone, email and case type. |
-| `create_lead_full` | Create a lead with the full field set, including address, date of birth and contact preferences. |
-| `create_lead_obo` | Create a lead on behalf of another party, with the duplicate check disabled. |
-| `get_lead` | Retrieve a lead by LeadID. |
-| `update_lead_status` | Update a lead's status. |
-| `update_lead_assignee` | Assign a lead to a staff member. |
-| `update_lead_owner` | Set the lead's owner, the attorney or partner who owns the matter. |
-| `update_lead_case_type` | Update a lead's case type. |
-| `update_lead_summary` | Update the case summary. |
-| `add_conversation_note` | Add a conversation note or chat transcript. |
-| `add_tags_to_lead` | Add one or more comma-separated tags. |
-| `update_lead_language` | Update the preferred language. |
-| `update_lead_contact_info` | Update phone, email and address. |
-| `set_custom_field` | Set one custom field by its API field name. |
-| `update_lead_fields` | Update several standard and custom fields at once, with custom fields as a JSON object. |
+Version 0.2.0 targets MCP 2026-07-28 with the Python SDK `mcp[cli]>=2.3,<3`. Use the source install for Streamable HTTP. The 0.1.2 PyPI release predates that transport.
 
-### Prompts and resources
+## Install
 
-The server also registers three prompts and three resources.
+Use Python 3.12 or newer, [uv](https://docs.astral.sh/uv/), a LawRuler portal and a key with permission to read and change the relevant leads. Find the key in **Setup → 3rd Party Integrations**.
 
-| Prompt | What it does |
-| --- | --- |
-| `new_intake_workflow` | Step-by-step intake creation for a contact name, phone, email and case type. |
-| `intake_status_progression` | Moves one lead (`lead_id`) through the retainer-signing statuses. |
-| `lead_triage_report` | Triages a set of known LeadIDs by priority. |
-
-| Resource | What it provides |
-| --- | --- |
-| `lawruler://lead_status_options` | Common lead status values. |
-| `lawruler://lead_fields_reference` | Reference guide to LawRuler lead field names and usage. |
-| `lawruler://security-notes` | Security notes for the server. |
-
-## Requirements
-
-- Python 3.12+.
-- A LawRuler portal and API key (in LawRuler: **Setup → 3rd Party Integrations**).
-- An MCP client such as Claude Desktop.
-
-## Installation
-
-Install [uv](https://docs.astral.sh/uv/), then clone the repository and install its locked dependencies:
-
-```bash
+```sh
 git clone https://github.com/RosenAdvertising/lawruler-mcp.git
 cd lawruler-mcp
 uv sync --locked
+uv run --locked lawruler-mcp-setup
 ```
 
-Releases are also published to PyPI: `pip install lawruler-mcp` installs version 0.1.2, which predates the HTTP mode described below. Install from source to use HTTP mode.
+Setup asks for the portal URL and API key, tests the connection with a lead lookup, then saves the settings. You can also supply the settings in the server process environment. Restart the server after changing them.
 
-## Configuration
+| Variable | Required | Source or default |
+| --- | --- | --- |
+| `LAWRULER_BASE_URL` | Yes | Portal origin such as `https://yourfirm.lawruler.com`, saved by setup. |
+| `LAWRULER_API_KEY` | Yes | API key from 3rd Party Integrations, saved by setup. |
+| `LAWRULER_MCP_USE_KEYRING` | No | Defaults to `1`. Use `0`, `false`, `no` or `off` to disable the OS keyring. |
+| `LAWRULER_MCP_TRANSPORT` | No | Defaults to `stdio`. Use `streamable-http` for [HTTP mode](#http-mode). |
+| `LAWRULER_MCP_HOST` | No | HTTP bind address, default `127.0.0.1`. |
+| `PORT` | No | HTTP port, default `8080`. |
+| `LAWRULER_MCP_ALLOWED_HOSTS` | Off loopback | Allowed Host headers, comma-separated, for example `mcp.example.com:8080`. |
+| `LAWRULER_MCP_ALLOWED_ORIGINS` | No | Allowed browser origins for an off-loopback bind, comma-separated. |
 
-Run the setup command once. It prompts for your portal URL and API key, tests the connection, and saves both values (see [Credential storage](#credential-storage)). Find your API key in LawRuler under **Setup → 3rd Party Integrations**.
+## Connect a client
 
-```bash
-uv run lawruler-mcp-setup
-```
+Replace `/absolute/path/to/lawruler-mcp` with the path of your clone. Use one of the following configurations and restart the client. These examples use the credentials saved by setup.
 
-Check the connection at any time:
+### Usage with Claude Desktop
 
-```bash
-uv run lawruler-mcp-verify
-```
-
-Server messages that say to run `lawruler-mcp-setup` mean `uv run lawruler-mcp-setup` from your clone. The server reads its credentials once at startup, so restart the MCP server after changing them.
-
-The server reads these variables, which you can also set in its environment:
-
-| Variable | Required | Default | Purpose |
-| --- | --- | --- | --- |
-| `LAWRULER_API_KEY` | Yes (saved by setup) | Keyring, then `~/.lawruler-mcp/.env` | LawRuler API key. |
-| `LAWRULER_BASE_URL` | Yes (saved by setup) | Keyring, then `~/.lawruler-mcp/.env` | Portal origin, for example `https://yourfirm.lawruler.com`. See [Portal URL and write validation](#portal-url-and-write-validation). |
-| `LAWRULER_MCP_USE_KEYRING` | No | `1` | Set to `0`, `false`, `no` or `off` to skip the operating system keyring and use the `.env` file. |
-
-### Credential storage
-
-By default both values are stored in your operating system's native secret store via the cross-platform [`keyring`](https://github.com/jaraco/keyring) library:
-
-| OS | Backend |
-| --- | --- |
-| macOS | Keychain |
-| Windows | Credential Manager |
-| Linux | Secret Service (GNOME Keyring / KWallet) |
-
-Secrets are saved under the service name `lawruler-mcp` when a keyring backend is available. The file fallback described below stores values on disk.
-
-**File fallback.** On a host with no keyring backend (for example a headless Linux box without Secret Service), or if you set `LAWRULER_MCP_USE_KEYRING=0`, the values fall back to a `~/.lawruler-mcp/.env` file with `0600` permissions:
-
-```text
-LAWRULER_BASE_URL=https://yourfirm.lawruler.com
-LAWRULER_API_KEY=your_api_key
-```
-
-On Windows, the file is stored in the user's profile and protected by Windows' default per-user access rules. On POSIX, files are created with `0600` permissions and writes fail closed if private permissions cannot be established.
-
-**Read order.** A value set in the process environment is used as is. When a variable is not set, the server reads the OS keyring, then the `~/.lawruler-mcp/.env` file. A key exported in your shell therefore overrides the keyring and the file, and the keyring entry written by setup is used only while the variable is unset.
-
-**Pluggable backend.** `keyring` lets you point at any secret store. For example, install [`keyrings.cryptfile`](https://pypi.org/project/keyrings.cryptfile/) for an encrypted file backend, or a cloud backend, then select it with the standard `PYTHON_KEYRING_BACKEND` environment variable or a `keyringrc.cfg`. See the [keyring configuration docs](https://github.com/jaraco/keyring#configuring).
-
-## Usage with Claude Desktop
-
-Add the server to Claude Desktop's configuration file (`~/Library/Application Support/Claude/claude_desktop_config.json` on macOS, `%APPDATA%\Claude\claude_desktop_config.json` on Windows):
+Add this entry to `claude_desktop_config.json` in Claude Desktop's developer settings.
 
 ```json
 {
@@ -141,91 +66,149 @@ Add the server to Claude Desktop's configuration file (`~/Library/Application Su
 }
 ```
 
-Replace `/absolute/path/to/lawruler-mcp` with the path of your clone, then restart Claude Desktop. Any other stdio MCP client uses the same command and arguments.
+### Claude Code
 
-## HTTP mode
+```sh
+claude mcp add --transport stdio lawruler -- uv run --locked --directory "/absolute/path/to/lawruler-mcp" lawruler-mcp
+```
 
-Stdio is the default. Set `LAWRULER_MCP_TRANSPORT=streamable-http` to serve the stateless Streamable HTTP transport from MCP specification 2026-07-28 at `/mcp`. Each request stands alone: no initialization handshake and no `Mcp-Session-Id`. Clients on earlier protocol versions are served on the same endpoint.
+### Cursor
 
-> **Security: this endpoint has no authentication and no TLS.** Anyone who can reach the port can run every tool, including write tools, with this server's vendor credentials. Keep the default loopback bind (`127.0.0.1`), or put the server behind an authenticating TLS proxy on a private network. `LAWRULER_MCP_ALLOWED_HOSTS` and `LAWRULER_MCP_ALLOWED_ORIGINS` protect against browser DNS rebinding, not against direct callers. A proxy in front of it needs connection and idle timeouts: a legacy-style `GET /mcp` with `Accept: text/event-stream` holds a stream open until the client disconnects.
+Add this entry to `.cursor/mcp.json`.
 
-| Variable | Default | Purpose |
+```json
+{
+  "mcpServers": {
+    "lawruler": {
+      "command": "uv",
+      "args": ["run", "--locked", "--directory", "/absolute/path/to/lawruler-mcp", "lawruler-mcp"]
+    }
+  }
+}
+```
+
+### Codex
+
+Add this entry to `~/.codex/config.toml`.
+
+```toml
+[mcp_servers.lawruler]
+command = "uv"
+args = ["run", "--locked", "--directory", "/absolute/path/to/lawruler-mcp", "lawruler-mcp"]
+```
+
+## Verify
+
+```sh
+uv run --locked lawruler-mcp-verify
+```
+
+This contacts LawRuler to read LeadID 1. A successful check prints `✓ Connection successful.` without displaying the record. If that ID is unavailable, check the portal and account permissions. In your client, try the opening example with a LeadID you can access.
+
+## Tools
+
+Only the three create tools require `cell_phone`, primary `email` and either `full_name` or both `first_name` and `last_name`. A synthetic intake would use `create_lead(full_name="Example Caller", cell_phone="555-0100", email="caller@example.com")`. Keep the returned LeadID. If creation reports a duplicate or no ID, check the portal before trying again.
+
+Reads and updates use `lead_id`. Send at least one meaningful change per update. For example, `update_lead_contact_info(lead_id=42, city="Example City")` leaves the phone and email alone.
+
+<!-- tools:start -->
+| Tool | Effect | Purpose |
 | --- | --- | --- |
-| `LAWRULER_MCP_TRANSPORT` | `stdio` | `stdio` or `streamable-http`. An empty value selects `stdio`. |
-| `LAWRULER_MCP_HOST` | `127.0.0.1` | Bind address. An empty value selects `127.0.0.1`. `127.0.0.1`, `localhost` and `::1` use the SDK's built-in Host and Origin checks; any other value requires `LAWRULER_MCP_ALLOWED_HOSTS`. |
-| `PORT` | `8080` | Port; must be an integer. |
-| `LAWRULER_MCP_ALLOWED_HOSTS` | unset | Comma-separated `Host` header values accepted on a non-loopback bind, such as `mcp.example.com:8080` or `mcp.example.com:*`. |
-| `LAWRULER_MCP_ALLOWED_ORIGINS` | unset | Comma-separated `Origin` values accepted on a non-loopback bind, such as `https://client.example.com`. Requests without an `Origin` header are accepted. |
+| `get_lead` | Read | Return the fields LawRuler supplies for one LeadID. |
+| `create_lead` | Write | Open an intake with duplicate checking enabled. |
+| `create_lead_full` | Write | Include optional address, birth date or contact preferences. |
+| `create_lead_obo` | Write | Create a separate matter for a known contact without duplicate checking. |
+| `update_lead_status` | Write | Replace the intake status. |
+| `update_lead_assignee` | Write | Assign a staff member. |
+| `update_lead_owner` | Write | Set the owner responsible for the matter. |
+| `update_lead_case_type` | Write | Change the case classification. |
+| `update_lead_summary` | Write | Replace the case summary. |
+| `add_conversation_note` | Write | Add a factual note to the record. |
+| `add_tags_to_lead` | Write | Update comma-separated tags. This may replace existing tags. |
+| `update_lead_language` | Write | Set the preferred language. |
+| `update_lead_contact_info` | Write | Change selected phone, email or address fields. |
+| `set_custom_field` | Write | Set one field by its API name from the Intake Form Builder. |
+| `update_lead_fields` | Write | Update several fields, optionally passing `custom_fields_json` as a JSON object string. |
+<!-- tools:end -->
 
-LawRuler credentials come from the same configuration as stdio (see [Configuration](#configuration)), never from the request.
+## Prompts
 
-```bash
+<!-- prompts:start -->
+| Prompt | Arguments | Outcome |
+| --- | --- | --- |
+| `new_intake_workflow` | `full_name`, `cell_phone`, `email`, `case_type`, optional `lead_provider` | Open an intake and check the saved record. |
+| `intake_status_progression` | `lead_id` | Record a verified milestone and check the resulting status. |
+| `lead_triage_report` | None | Rank supplied LeadIDs for follow-up and report gaps without writing. |
+| `intake_call_wrapup` | `lead_id` | Save requested notes and changes after a call, then check them. |
+<!-- prompts:end -->
+
+## Resources
+
+<!-- resources:start -->
+| Resource | Format | Contents |
+| --- | --- | --- |
+| `lawruler://capabilities` | JSON | Registry counts, tool effects, prompt arguments and resource URIs. |
+| `lawruler://guide/workflows` | Markdown | Steps for intake, review, status and custom fields. |
+| `lawruler://reference/safety` | Markdown | Access, privacy, write effects and error recovery. |
+| `lawruler://lead_status_options` | JSON | Common statuses. Your portal may define others. |
+| `lawruler://lead_fields_reference` | JSON | Creation requirements, field names and reserved parameters. |
+| `lawruler://security-notes` | Markdown | Compatibility alias for the safety reference. |
+<!-- resources:end -->
+
+## Safety
+
+Each tool declares whether it reads, can overwrite data, is safe to repeat and contacts an external service. Hosts use these hints to inform their own decisions. LawRuler enforces permissions. Read the record before changing it. Repeating a create or note may cause duplicates.
+
+Both `add_tags_to_lead` and `update_lead_fields` can overwrite the `Tags` field. Check the current tags in the record or portal and include any you want to keep.
+
+### HTTP mode
+
+**The HTTP endpoint has no authentication or TLS. Anyone who can reach it can read and write leads with the server's credentials.** Keep the default loopback bind or use an authenticated TLS proxy on a private network. Host and Origin checks alone cannot control direct access. Set proxy timeouts because older clients can keep a stream open.
+
+```sh
 LAWRULER_MCP_TRANSPORT=streamable-http PORT=8080 uv run --locked lawruler-mcp
 ```
 
-Point the MCP client at `http://127.0.0.1:8080/mcp`.
+Connect to `http://127.0.0.1:8080/mcp`. Streamable HTTP is stateless. MCP 2026-07-28 requests need no initialization handshake or session ID. Legacy clients use the same endpoint.
 
-## Error handling
+## Security and privacy
 
-A failed tool call returns an MCP error result (`isError`) with a fixed message. The server never passes a LawRuler response body, a request URL or a credential back to the client.
+The server reads existing environment values first, then the OS keyring and finally `~/.lawruler-mcp/.env`. Setup uses the keyring under `lawruler-mcp` when available. The fallback file stores plaintext with mode `0600` on POSIX or inherited user profile permissions on Windows. Keep it private. See [.env.example](.env.example) for variable names.
 
-| Situation | What the tool returns |
+The server sends the key and request fields to the portal via HTTPS POST and returns successful records to your MCP client. Keep SSNs out of the workflow. Minimize personal details in reports and treat record text as untrusted data. The server logs failure categories and omits credentials and raw vendor errors. See [SECURITY.md](SECURITY.md) to report a concern privately.
+
+Portal URLs must be HTTPS origins on `lawruler.com` or its subdomains. Credentials in URLs, IP addresses, query strings, fragments, non-root paths and ports other than 443 are rejected. Requests never follow redirects. See the [LawRuler API guide](https://kb.lawruler.com/knowledge-base/integrations/other/the-legal-crm-api-guide.htm).
+
+Custom field names must match `[A-Za-z_][A-Za-z0-9_]*` after Unicode normalization. The server rejects `Key`, `Operation`, `LeadID`, `overridelead`, `ReturnJSON` and `ReturnXML` without regard to case. Invalid names fail even when their values are empty. Explicit custom values `0` and `false` remain valid.
+
+## Troubleshooting
+
+Tool failures return `isError` with a code and a recovery step.
+
+| Symptom | What to check |
 | --- | --- |
-| Credentials missing | "LawRuler credentials are missing. Run `lawruler-mcp-setup` or set LAWRULER_API_KEY and LAWRULER_BASE_URL. Restart the MCP server after changing credentials." |
-| Authentication rejected (HTTP 401) | "LawRuler authentication was rejected. Reauthorize with `lawruler-mcp-setup`." |
-| Access denied (HTTP 403) | "LawRuler access denied: the connected account lacks permission for this action (or the authorization expired; re-run lawruler-mcp-setup if so)." |
-| Endpoint not found (HTTP 404) | "LawRuler endpoint was not found (HTTP 404). Check the configured portal URL and API endpoint." |
-| Rate limited (HTTP 429) | After the retries below: "LawRuler rate limit reached. Retry after N seconds." |
-| Any other HTTP error | "LawRuler request failed (HTTP 500): request_rejected." The status varies, and the reason is a fixed code such as `invalid_request`, `duplicate_record` or `service_unavailable`, or `request_rejected` when the response carries none. |
-| HTTP 200 that carries a failure (JSON `success: false`, an `error` field, an XML error element, or plain text) | "LawRuler request failed (HTTP 200): request_rejected." (or `invalid_response` when the body cannot be parsed). |
-| Timeout or connection failure | "LawRuler request timed out. The outcome is unknown; check whether the action completed before retrying." or "Could not connect to LawRuler. The outcome is unknown; check whether the action completed before retrying." |
-| Invalid arguments | A message such as "Invalid argument 'lead_id': expected integer." or "Invalid argument 'LAWRULER_BASE_URL': expected an HTTPS portal URL on lawruler.com or its subdomains, without userinfo, query, fragment, or a path; run lawruler-mcp-setup." |
-| Anything else | "LawRuler tool execution failed." |
+| `AUTH_FAILED` or `PERMISSION_DENIED` | Run setup again, restart the server and check portal permissions with the administrator. |
+| Server missing in the client | Check the absolute path and whether the client can launch `uv`. Restart after editing the config. |
+| `RATE_LIMITED` | Wait for the indicated interval. On HTTP 429, the server makes up to three attempts with a total wait of at most 60 seconds. Missing or invalid Retry-After values default to 10 seconds. |
+| JSON or unexpected token errors | Reserve stdout for MCP messages. Run setup and verify separately from the server. |
+| HTTP mode will not start | Check that `PORT` is an integer and configure allowed hosts for a non-loopback bind. |
+| `NOT_FOUND` or `UNSUPPORTED` | Check the portal URL, LeadID and available portal features. |
+| `VALIDATION_ERROR` | Check the named argument, creation requirements and reserved fields. |
+| `TIMEOUT` or `UPSTREAM_ERROR` | Check whether a write persisted before retrying. The server uses 3.05-second connect and 30-second read timeouts. It only retries HTTP 429. |
 
-Each request has a connect timeout of 3.05 seconds and a read timeout of 30 seconds, and redirects are never followed. On HTTP 429 the server waits for the `Retry-After` interval (10 seconds when the header is missing or unreadable) and retries, for up to three attempts in all and 60 seconds of total waiting; if the next wait would exceed what is left, the tool returns the rate-limit message at once. The server does not retry timeouts, connection failures or 5xx responses. A failed resource read returns "Requested LawRuler resource was not found." or "Unable to read the requested LawRuler resource."
+## Development
 
-At startup the server exits with a message on stderr and a non-zero status when `LAWRULER_BASE_URL` is set but is not a valid LawRuler portal origin, when `LAWRULER_MCP_TRANSPORT` is neither `stdio` nor `streamable-http`, when `PORT` is not an integer, or when a non-loopback `LAWRULER_MCP_HOST` is set without `LAWRULER_MCP_ALLOWED_HOSTS`.
+Tests use synthetic portal responses and require no LawRuler account. Include a small, anonymized reproduction when reporting a problem.
 
-## Portal URL and write validation
-
-`LAWRULER_BASE_URL` must be an HTTPS origin on `lawruler.com` or a subdomain,
-for example `https://yourfirm.lawruler.com`. Startup, setup and verify share
-the same validator. IP addresses, unrelated domains, userinfo, query strings,
-fragments, paths other than `/`, and ports other than 443 are rejected before
-requests or setup credential storage. Redirects are disabled on every request.
-LawRuler's [public API guide](https://kb.lawruler.com/knowledge-base/integrations/other/the-legal-crm-api-guide.htm)
-uses `https://sample.lawruler.com/api-legalcrmapp.aspx`.
-
-All three create tools require a nonblank `full_name`, or both `first_name`
-and `last_name`. They also require `cell_phone` and primary `email`, which
-the API guide's Available Fields table marks required. The existing tool
-schemas are unchanged; missing data is rejected locally. All update paths require
-at least one meaningful changed value; explicit custom values `0` and `false`
-remain valid. For presence checks, text is normalized with Unicode NFKC and
-whitespace and Unicode categories Cc/Cf/Zs/Zl/Zp are removed. NUL anywhere and
-unpaired surrogate characters are rejected outright. Meaningful original values
-(including non-ASCII names such as `José García`) are preserved in the request.
-
-Custom API field names must match `[A-Za-z_][A-Za-z0-9_]*` after NFKC
-normalization. Empty names, whitespace anywhere (including wrapped names),
-control/format characters, surrogates and other punctuation are rejected.
-Normalized, case-folded `key`, `operation`, `leadid`, `overridelead`, `returnjson`
-and `returnxml` are reserved. Names are validated before empty values are omitted;
-any invalid name rejects the call. Accepted names are sent in normalized form.
-This applies to single custom-field writes and multi-field updates.
-Verify prints a fixed success message without displaying the returned lead record.
-
-## Testing
-
-The test suite runs offline and needs no LawRuler account: every LawRuler API call is answered by a test double for the `requests` session. It covers tool requests and responses, input and custom-field-name validation (including Unicode edge cases), portal URL checks, error handling and rate-limit retries, credential file handling, the setup and verify commands, the stdio server, and the Streamable HTTP transport including the 2026-07-28 wire format, Host and Origin checks and stateless requests.
-
-```bash
-uv sync --locked
+```sh
 uv run --locked pytest -q
+uv run --locked pytest -q tests/test_gold_standard_contract.py
+uvx ruff check .
 ```
-
-CI runs the suite on every push and pull request to `main`.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+[MIT](LICENSE). See the [changelog](CHANGELOG.md) for version history.
+
+Built and maintained by [Rosen Advertising](https://rosenadvertising.com/).<br>
+Ask about hosting with [DataLink](https://rosenadvertising.com/datalink/).

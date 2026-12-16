@@ -1,0 +1,61 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.rosenadvertising/lawruler-mcp",
+  "title": "LawRuler",
+  "description": "Read LawRuler leads by ID, create intakes, and update status, notes and custom fields.",
+  "repository": {
+    "url": "https://github.com/RosenAdvertising/lawruler-mcp",
+    "source": "github"
+  },
+  "version": "0.2.0",
+  "packages": [
+    {
+      "registryType": "pypi",
+      "identifier": "lawruler-mcp",
+      "version": "0.2.0",
+      "transport": { "type": "stdio" },
+      "environmentVariables": [
+        {
+          "name": "LAWRULER_BASE_URL",
+          "description": "HTTPS origin of your LawRuler portal.",
+          "isRequired": true
+        },
+        {
+          "name": "LAWRULER_API_KEY",
+          "description": "LawRuler API key for lead access.",
+          "isRequired": true,
+          "isSecret": true
+        },
+        {
+          "name": "LAWRULER_MCP_USE_KEYRING",
+          "description": "Use the OS keyring for saved credentials.",
+          "default": "1"
+        },
+        {
+          "name": "LAWRULER_MCP_TRANSPORT",
+          "description": "Transport for the server process.",
+          "default": "stdio",
+          "choices": ["stdio", "streamable-http"]
+        },
+        {
+          "name": "LAWRULER_MCP_HOST",
+          "description": "HTTP bind address.",
+          "default": "127.0.0.1"
+        },
+        {
+          "name": "PORT",
+          "description": "HTTP port.",
+          "default": "8080"
+        },
+        {
+          "name": "LAWRULER_MCP_ALLOWED_HOSTS",
+          "description": "Comma-separated Host headers required for a non-loopback HTTP bind."
+        },
+        {
+          "name": "LAWRULER_MCP_ALLOWED_ORIGINS",
+          "description": "Comma-separated browser origins for a non-loopback HTTP bind."
+        }
+      ]
+    }
+  ]
+}

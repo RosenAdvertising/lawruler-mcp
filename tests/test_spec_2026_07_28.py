@@ -165,10 +165,18 @@ def test_cacheable_results_are_complete_private_and_deterministic() -> None:
     assert first_names == second_names
     assert len(first_names) == 15
     assert all(tool["inputSchema"]["type"] == "object" for tool in first_tools["tools"])
-    assert len(prompts["prompts"]) == 3
+    assert [item["name"] for item in prompts["prompts"]] == [
+        "new_intake_workflow",
+        "intake_status_progression",
+        "lead_triage_report",
+        "intake_call_wrapup",
+    ]
     assert [item["uri"] for item in resources["resources"]] == [
         "lawruler://lead_status_options",
         "lawruler://lead_fields_reference",
+        "lawruler://capabilities",
+        "lawruler://guide/workflows",
+        "lawruler://reference/safety",
         "lawruler://security-notes",
     ]
     assert templates["resourceTemplates"] == []

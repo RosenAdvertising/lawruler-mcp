@@ -35,6 +35,9 @@ credentials.load_into_environ(["LAWRULER_API_KEY", "LAWRULER_BASE_URL"])
 API_KEY = os.environ.get("LAWRULER_API_KEY", "")
 BASE_URL = os.environ.get("LAWRULER_BASE_URL", "")
 REQUEST_TIMEOUT = (3.05, 30)
+MAX_ATTEMPTS = 3
+RETRY_BUDGET_SECONDS = 60
+DEFAULT_RETRY_SECONDS = 10
 logger = logging.getLogger(__name__)
 
 _VENDOR_REASONS = {
@@ -111,9 +114,9 @@ def _retry_after_seconds(value) -> int:
         try:
             seconds = parsedate_to_datetime(value).timestamp() - time.time()
         except (TypeError, ValueError, OverflowError):
-            return 10
+            return DEFAULT_RETRY_SECONDS
     if not math.isfinite(seconds):
-        return 10
+        return DEFAULT_RETRY_SECONDS
     return max(0, math.ceil(seconds))
 
 
@@ -188,9 +191,9 @@ class LawRulerClient:
     def _post(self, data: dict) -> dict:
         data = dict(data)
         data["Key"] = API_KEY
-        retry_after = 10
+        retry_after = DEFAULT_RETRY_SECONDS
         waited = 0
-        for attempt in range(3):
+        for attempt in range(MAX_ATTEMPTS):
             try:
                 resp = self.session.post(
                     self.endpoint,
@@ -204,10 +207,10 @@ class LawRulerClient:
                 raise TransportError(timed_out=False) from None
             if resp.status_code == 429:
                 retry_after = _retry_after_seconds(resp.headers.get("Retry-After"))
-                if attempt < 2:
-                    remaining = 60 - waited
+                if attempt + 1 < MAX_ATTEMPTS:
+                    remaining = RETRY_BUDGET_SECONDS - waited
                     if retry_after > remaining:
-                        raise RateLimitError(retry_after)
+                        raise RateLimitError(retry_after, retries=attempt)
                     time.sleep(retry_after)
                     waited += retry_after
                 continue
@@ -248,7 +251,7 @@ class LawRulerClient:
                     raise VendorHTTPError(200, _safe_vendor_reason(resp))
                 return payload
             raise VendorHTTPError(200, "request_rejected")
-        raise RateLimitError(retry_after)
+        raise RateLimitError(retry_after, retries=MAX_ATTEMPTS - 1)
 
     def _get(self, params: dict) -> dict:
         # LawRuler API is POST-only; Key must be in POST body, not query string.

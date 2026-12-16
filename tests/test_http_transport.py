@@ -135,6 +135,10 @@ def test_tools_list_matches_stdio_and_requests_share_no_session(monkeypatch) -> 
     assert {tool["name"]: _input_schema(tool) for tool in first_result["tools"]} == {
         tool.name: _input_schema(tool) for tool in stdio.tools
     }
+    assert [tool["annotations"] for tool in first_result["tools"]] == [
+        tool.annotations.model_dump(by_alias=True, exclude_unset=True)
+        for tool in stdio.tools
+    ]
     assert [tool["name"] for tool in second_result["tools"]] == http_names
     assert "mcp-session-id" not in first.headers
     assert "mcp-session-id" not in second.headers
@@ -382,7 +386,7 @@ def test_server_import_without_installed_distribution() -> None:
         "    return _real_version(name)\n"
         "importlib.metadata.version = _fake_version\n"
         "import lawruler_mcp.server as s\n"
-        "print(s._package_version())\n"
+        "print(s.mcp.version)\n"
     )
     env = dict(os.environ)
     env["PYTHON_KEYRING_BACKEND"] = "keyring.backends.null.Keyring"
@@ -396,4 +400,4 @@ def test_server_import_without_installed_distribution() -> None:
         timeout=120,
     )
     assert completed.returncode == 0, completed.stderr
-    assert completed.stdout.strip() == "0.0.0+local"
+    assert completed.stdout.strip() == server.mcp.version == "0.2.0"

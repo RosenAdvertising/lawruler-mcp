@@ -35,13 +35,13 @@ DEFAULT_IGNORABLE_RANGES = (
     (0x1D173, 0x1D17A),
     (0xE0000, 0xE0FFF),
 )
-REREVIEW_BYPASSES = ("\u0301", "\u034f", "\u20dd", "\ufe0f", "\u3164")
+INVISIBLE_MARKS = ("\u0301", "\u034f", "\u20dd", "\ufe0f", "\u3164")
 # Every code point is checked below; transport tests sample each range's ends
-# as well as the exact reviewer corpus and combinations of blank/mark classes.
+# as well as invisible marks and combinations of blank/mark classes.
 INVISIBLE = tuple(
     dict.fromkeys(
         (
-            *REREVIEW_BYPASSES,
+            *INVISIBLE_MARKS,
             *(
                 chr(cp)
                 for start, end in DEFAULT_IGNORABLE_RANGES
@@ -137,7 +137,7 @@ def update_call(path, value):
 
 
 @pytest.mark.parametrize("tool", CREATE_TOOLS)
-@pytest.mark.parametrize("blank", REREVIEW_BYPASSES)
+@pytest.mark.parametrize("blank", INVISIBLE_MARKS)
 def test_exact_rereview_blank_create_rejects(client, tool, blank):
     rejected(client, tool, dict.fromkeys(("full_name", "cell_phone", "email"), blank))
 
@@ -344,7 +344,7 @@ def test_direct_helper_each_required_field_is_visible(client, field, blank, sour
     client._post.assert_not_called()
 
 
-@pytest.mark.parametrize("blank", REREVIEW_BYPASSES + ("\u2800", "\u115f\u1160"))
+@pytest.mark.parametrize("blank", INVISIBLE_MARKS + ("\u2800", "\u115f\u1160"))
 @pytest.mark.parametrize("path", ("create", "update", "helper"))
 def test_blank_optional_values_are_omitted_beside_real_content(client, blank, path):
     if path == "create":
@@ -394,7 +394,7 @@ def test_blank_optional_values_are_omitted_beside_real_content(client, blank, pa
         ("update_lead_language", "language"),
     ),
 )
-@pytest.mark.parametrize("blank", REREVIEW_BYPASSES)
+@pytest.mark.parametrize("blank", INVISIBLE_MARKS)
 def test_single_standard_update_wrappers_reject_bypasses(client, tool, field, blank):
     rejected(client, tool, {"lead_id": 7, field: blank})
 

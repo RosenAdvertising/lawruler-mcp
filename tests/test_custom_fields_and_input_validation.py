@@ -1,4 +1,4 @@
-"""Reviewer bypass probes must fail before any credential-bearing POST."""
+"""Invalid fields must fail before any credential-bearing POST."""
 
 import asyncio
 import json

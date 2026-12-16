@@ -1,119 +1,116 @@
-"""Offline checks of the MCP decorators and served text, without importing the client."""
+"""Public workflow, documentation and LawRuler-specific MCP checks."""
 
-import ast
+import asyncio
+import json
 import re
-import unittest
 from pathlib import Path
+from unittest.mock import Mock
+
+import pytest
+from mcp import Client
+
+from lawruler_mcp import client as api, server
 
 
-SERVER = Path(__file__).resolve().parents[1] / "lawruler_mcp" / "server.py"
-MODULE = ast.parse(SERVER.read_text(encoding="utf-8"))
+README = (Path(__file__).resolve().parents[1] / "README.md").read_text(encoding="utf-8")
 
 
-def registered(kind):
-    functions = {}
-    for fn in MODULE.body:
-        if not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            continue
-        for dec in fn.decorator_list:
-            if not isinstance(dec, ast.Call) or ast.unparse(dec.func) != f"mcp.{kind}":
-                continue
-            options = {kw.arg: kw.value for kw in dec.keywords}
-            name = fn.name
-            if kind == "resource":
-                name = ast.literal_eval(dec.args[0])
-            elif "name" in options:
-                name = ast.literal_eval(options["name"])
-            functions[name] = fn
-    return functions
+def test_intake_uses_registered_name_and_contact_fields():
+    sample = {
+        "full_name": "Example Caller",
+        "cell_phone": "555-0100",
+        "email": "caller@example.com",
+        "case_type": "Intake",
+    }
+    text = server.new_intake_workflow(**sample)
+    payload = json.loads(next(line for line in text.splitlines() if line.startswith("{")))
+    assert payload == {**sample, "lead_provider": ""}
+    for surface in (text, server.workflows_resource(), README):
+        call = re.search(r"\bcreate_lead\(([^)]+)\)", surface)
+        assert call
+        keywords = set(re.findall(r"(\w+)=", call[1]))
+        assert {"full_name", "cell_phone", "email"} <= keywords
+        assert "name" not in keywords
+    assert "duplicate" in text and "create_lead_obo" in text
+    assert "get_lead(lead_id=<returned ID>)" in text
 
 
-def served_text(fn):
-    """Include docstrings and literal parts of formatted prompts, excluding decorators."""
-    return "\n".join(
-        node.value
-        for statement in fn.body
-        for node in ast.walk(statement)
-        if isinstance(node, ast.Constant) and isinstance(node.value, str)
+def test_public_guidance_preserves_ssn_warning_and_create_only_requirements():
+    safety = server.safety_resource()
+    assert server.security_notes_resource() == safety
+    assert "Never echo SSN back in any output, log, or chat message" in safety
+    assert "create_lead_with_custom_fields" not in safety
+    assert "set_custom_field" in safety and "tool error" in " ".join(safety.split())
+    fields = json.loads(server.lead_fields_reference_resource())
+    assert fields["required_for_create"] == ["cell_phone", "email"]
+    assert "required_for_most_operations" not in fields
+    for tool in asyncio.run(server.mcp.list_tools()):
+        assert "ssn" not in tool.input_schema["properties"]
+    assert "Only creation requires" in server.mcp.instructions
+
+
+def test_triage_is_limited_to_the_supplied_ids():
+    text = server.lead_triage_report()
+    assert "distinct supplied IDs" in text
+    assert "partial" in text and "unknown" in text
+    assert "Do not write changes" in text
+    assert re.findall(r"\b(\w+_\w+)\(", text) == ["get_lead"]
+
+
+@pytest.fixture
+def portal(monkeypatch):
+    monkeypatch.setattr(api, "API_KEY", "synthetic-key")
+    monkeypatch.setattr(api, "BASE_URL", "https://example.lawruler.com")
+    vendor = api.LawRulerClient()
+    vendor.session.post = Mock(
+        return_value=Mock(status_code=200, headers={}, text='{"LeadID":42,"Status":"New Lead"}')
     )
+    monkeypatch.setattr(server, "_c", lambda: vendor)
+    return vendor.session.post
 
 
-TOOLS = registered("tool")
-SURFACES = {**registered("prompt"), **registered("resource")}
-INSTRUCTIONS = next(
-    ast.literal_eval(node.value)
-    for node in ast.walk(MODULE)
-    if isinstance(node, ast.keyword) and node.arg == "instructions"
-)
-
-
-def parameters(tool):
-    args = TOOLS[tool].args
-    return {arg.arg for arg in args.args + args.kwonlyargs}
-
-
-class PromptRegistryTests(unittest.TestCase):
-    def test_every_prompt_and_resource_references_registered_tools(self):
-        expected = {
-            "new_intake_workflow": {
-                "create_lead",
-                "update_lead_summary",
-                "update_lead_assignee",
-                "get_lead",
-            },
-            "intake_status_progression": {
-                "get_lead",
-                "update_lead_status",
-                "add_conversation_note",
-            },
-            "lead_triage_report": {"get_lead"},
-            "lawruler://lead_status_options": {"get_lead"},
-            "lawruler://lead_fields_reference": {"create_lead_full"},
-            "lawruler://security-notes": {
-                "create_lead",
-                "create_lead_full",
-                "create_lead_obo",
+def test_reserved_field_returns_tool_error_before_post(portal, caplog):
+    async def call():
+        async with Client(server.mcp, cache=None) as client:
+            return await client.call_tool(
                 "set_custom_field",
-                "update_lead_fields",
-            },
-        }
-        self.assertEqual(SURFACES.keys(), expected.keys())
-        fields = {field for tool in TOOLS for field in parameters(tool)}
-        for name, fn in SURFACES.items():
-            with self.subTest(name=name):
-                text = served_text(fn)
-                # This method is explicitly documented as client-only.
-                text = text.replace("`create_lead_with_custom_fields` (client layer)", "")
-                keys = {
-                    key.value
-                    for node in ast.walk(fn) if isinstance(node, ast.Dict)
-                    for key in node.keys if isinstance(key, ast.Constant)
-                }
-                refs = set(re.findall(r"\b[a-z]\w*_\w+\b", text)) - fields - keys
-                self.assertEqual(refs, expected[name])
-                self.assertLessEqual(refs, TOOLS.keys())
-                self.assertNotIn("wt/secfix", text)
-                self.assertNotIn("Telegram", text)
-        self.assertIn("field_name", parameters("set_custom_field"))
-        self.assertIn("custom_fields_json", parameters("update_lead_fields"))
-        self.assertLessEqual({"lead_id", "status"}, parameters("update_lead_status"))
+                {"lead_id": 42, "field_name": "oPeRaTiOn", "value": "private-marker"},
+            )
 
-    def test_intake_uses_registered_name_and_contact_fields(self):
-        text = served_text(SURFACES["new_intake_workflow"])
-        self.assertIn("Call create_lead with ", text)
-        step = text.split("Call create_lead with ", 1)[1].split(".", 1)[0]
-        fields = set(re.findall(r"\b\w+\b", step)) - {"and"}
-        self.assertLessEqual({"full_name", "cell_phone", "email", "case_type"}, fields)
-        self.assertNotIn("name", fields)
-        self.assertLessEqual(fields | {"status"}, parameters("create_lead"))
-        self.assertIn("contact name for full_name", text)
-        self.assertIn("phone number for cell_phone", text)
+    result = asyncio.run(call())
+    assert result.is_error and len(result.content) == 1
+    assert result.content[0].text == (
+        "VALIDATION_ERROR: Invalid argument 'field_name'. "
+        "Supply a non-reserved LawRuler custom field name."
+    )
+    assert "private-marker" not in caplog.text
+    portal.assert_not_called()
 
-    def test_public_guidance_preserves_ssn_warning(self):
-        notes = served_text(SURFACES["lawruler://security-notes"])
-        self.assertIn("Never echo SSN back in any output, log, or chat message", notes)
-        self.assertIn("Mitigations in place", notes)
-        for tool in ("create_lead", "create_lead_full", "create_lead_obo"):
-            self.assertNotIn("ssn", parameters(tool))
-        self.assertNotIn("wt/secfix", INSTRUCTIONS)
-        self.assertNotIn("Telegram", INSTRUCTIONS)
+
+def test_readme_read_and_intake_examples_replay_against_portal(portal):
+    match = re.search(r"get_lead\(lead_id=(\d+)\)\n(\{.*?\})", README)
+    assert match and len(README[:match.end()].split()) <= 150
+    lead_id = int(match[1])
+    expected = json.loads(match[2])
+
+    async def replay():
+        async with Client(server.mcp, cache=None) as client:
+            result = await client.call_tool("get_lead", {"lead_id": lead_id})
+            assert not result.is_error
+            assert json.loads(result.content[0].text) == expected
+            assert portal.call_args.kwargs["data"]["Operation"] == "GetStatus"
+            assert portal.call_args.kwargs["data"]["LeadID"] == str(lead_id)
+            create = re.search(r'create_lead\(([^)]+)\)', README)
+            args = dict(re.findall(r'(\w+)="([^"]+)"', create[1]))
+            created = await client.call_tool("create_lead", args)
+            assert not created.is_error
+            assert portal.call_args.kwargs["data"] == {
+                "FullName": args["full_name"],
+                "CellPhone": args["cell_phone"],
+                "Email1": args["email"],
+                "ReturnJSON": "True",
+                "Key": "synthetic-key",
+            }
+
+    asyncio.run(replay())
+    assert portal.call_count == 2
